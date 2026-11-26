@@ -354,7 +354,7 @@ export class UserEditDialogComponent implements OnInit, OnDestroy {
             {
                 label: 'Yadda saxla',
                 variant: 'primary',
-                disabled: !this.isFormValid,
+                disabled: !this.isFormValid || this.isPasswordChanging,
                 action: () => this.onSave()
             }
         ];
@@ -547,6 +547,13 @@ export class UserEditDialogComponent implements OnInit, OnDestroy {
     }
 
     onChangePassword(): void {
+        this.submitPasswordChange();
+    }
+
+    private submitPasswordChange(onSuccess?: () => void): void {
+        if (this.isPasswordChanging) {
+            return;
+        }
         if (!this.isPasswordChangeFormValid) {
             if (this.newPasswordForEdit.length < 6) {
                 this.toastService.show('Şifrə ən az 6 simvol olmalıdır!', 'error');
@@ -566,6 +573,7 @@ export class UserEditDialogComponent implements OnInit, OnDestroy {
                     this.newPasswordForEdit = '';
                     this.confirmedNewPasswordForEdit = '';
                     this.isPasswordChanging = false;
+                    onSuccess?.();
                 },
                 error: (error) => {
                     this.toastService.show(error.message || 'Şifrə dəyişdirilmədi', 'error');
@@ -649,7 +657,21 @@ export class UserEditDialogComponent implements OnInit, OnDestroy {
             return;
         }
 
+        // A new password typed into «Parolu dəyiş» used to be dropped silently by «Yadda saxla»
+        // (only the separate «Parolu dəyişdir» button sent it), so the old password stayed.
+        // Send it here first and close the dialog only after the server accepted it.
+        if (this.hasPendingPasswordChange) {
+            this.submitPasswordChange(() => this.dialogRef.close(this.dataSource));
+            return;
+        }
+
         this.dialogRef.close(this.dataSource);
+    }
+
+    /** Edit mode with something typed into the «Parolu dəyiş» fields. */
+    get hasPendingPasswordChange(): boolean {
+        return !this.isNewUser() && this.isChangingPassword &&
+               !!(this.newPasswordForEdit || this.confirmedNewPasswordForEdit);
     }
 
     onClose(): void {
