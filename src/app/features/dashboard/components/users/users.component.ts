@@ -419,7 +419,7 @@ export class UsersComponent implements OnInit, OnDestroy {
                             },
                             error: (error) => {
                                 console.error(error);
-                                this.toastService.show(error.error.message, 'error');
+                                this.toastService.show(error.message || 'Xəta baş verdi', 'error');
                             }
                         });
                 }
@@ -450,7 +450,7 @@ export class UsersComponent implements OnInit, OnDestroy {
                         },
                         error: (error) => {
                             console.error(error);
-                            this.toastService.show(error.error.message, 'error');
+                            this.toastService.show(error.message || 'Xəta baş verdi', 'error');
                         }
                     });
             }
@@ -476,7 +476,7 @@ export class UsersComponent implements OnInit, OnDestroy {
                             },
                             error: (error) => {
                                 console.error(error);
-                                this.toastService.show(error.error.message, 'error');
+                                this.toastService.show(error.message || 'Xəta baş verdi', 'error');
                             }
                         });
                 }
@@ -501,7 +501,7 @@ export class UsersComponent implements OnInit, OnDestroy {
                             },
                             error: (error) => {
                                 console.error(error);
-                                this.toastService.show(error.error.message, 'error');
+                                this.toastService.show(error.message || 'Xəta baş verdi', 'error');
                             }
                         });
                 }
