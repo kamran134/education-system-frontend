@@ -73,6 +73,8 @@ export class ExamTypeEditorComponent implements OnInit {
         nameAz: string;
         levelScaleId: number | null;
         monthAwardMinRank: number | null;
+        certificateExamPhrase: string;
+        republicCertificateEnabled: boolean;
         isBase: boolean;
         active: boolean;
         sortOrder: number;
@@ -82,6 +84,8 @@ export class ExamTypeEditorComponent implements OnInit {
         nameAz: '',
         levelScaleId: null,
         monthAwardMinRank: null,
+        certificateExamPhrase: 'Mərkəzləşdirilmiş İmtahanda',
+        republicCertificateEnabled: true,
         isBase: false,
         active: true,
         sortOrder: 0,
@@ -198,6 +202,8 @@ export class ExamTypeEditorComponent implements OnInit {
                     nameAz: found.nameAz,
                     levelScaleId: found.levelScaleId,
                     monthAwardMinRank: found.monthAwardMinRank,
+                    certificateExamPhrase: found.certificateExamPhrase,
+                    republicCertificateEnabled: found.republicCertificateEnabled,
                     isBase: found.isBase,
                     active: found.active,
                     sortOrder: found.sortOrder,
@@ -233,6 +239,8 @@ export class ExamTypeEditorComponent implements OnInit {
         if (!this.model.code?.trim()) errors.push('Kod göstərilməyib');
         if (!this.model.nameAz?.trim()) errors.push('Ad göstərilməyib');
         if (!this.model.levelScaleId) errors.push('Pillə meyarı seçilməyib');
+        if (!this.model.certificateExamPhrase?.trim()) errors.push('Sertifikat üçün imtahan adı boş ola bilməz');
+        else if (this.model.certificateExamPhrase.trim().length > 200) errors.push('Sertifikat üçün imtahan adı 200 simvoldan uzun ola bilməz');
         if (this.model.sections.length === 0) {
             errors.push('Ən azı bir bölmə əlavə edilməlidir');
             return errors;
@@ -397,6 +405,8 @@ export class ExamTypeEditorComponent implements OnInit {
             nameAz: this.model.nameAz.trim(),
             levelScaleId: this.model.levelScaleId as number,
             monthAwardMinRank: this.model.monthAwardMinRank,
+            certificateExamPhrase: this.model.certificateExamPhrase.trim(),
+            republicCertificateEnabled: this.model.republicCertificateEnabled,
             isBase: this.model.isBase,
             active: this.model.active,
             sortOrder: this.model.sortOrder,

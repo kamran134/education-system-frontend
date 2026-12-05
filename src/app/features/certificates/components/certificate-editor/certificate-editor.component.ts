@@ -48,6 +48,7 @@ const REQUIRED_TYPES: CertificateFieldType[] = [
 const FIELD_TYPE_LABELS: Record<CertificateFieldType, string> = {
     month: 'Ay',
     grade: 'Sinif',
+    exam: 'İmtahan',
     studentFullName: 'Şagirdin adı',
     schoolName: 'Məktəb',
     districtName: 'Təhsil sektoru',
@@ -93,7 +94,7 @@ function newField(type: CertificateFieldType, x: number, y: number): Certificate
 const DEVELOPING_PHRASE =
     'İSİM layihəsi çərçivəsində {month} ayında {grade} siniflər arasında **{level} pilləsinə** yüksəldiyinə görə';
 const CENTRALIZED_EXAM_PHRASE =
-    'İSİM layihəsi çərçivəsində {month} ayında keçirilən Mərkəzləşmiş İmtahanlarda {grade} siniflər arasında göstərdiyi nəticələrə əsasən';
+    'İSİM layihəsi çərçivəsində {month} ayında keçirilən {exam} {grade} siniflər arasında göstərdiyi nəticələrə əsasən';
 
 function phraseField(text: string, x: number, y: number, w: number, h: number): CertificateField {
     return {
@@ -127,6 +128,7 @@ function phraseField(text: string, x: number, y: number, w: number, h: number): 
 const PLACEHOLDER_CHIPS: { token: string; label: string }[] = [
     { token: 'month', label: 'Ay' },
     { token: 'grade', label: 'Sinif' },
+    { token: 'exam', label: 'İmtahan' },
     { token: 'studentFullName', label: 'Şagirdin adı' },
     { token: 'schoolName', label: 'Məktəb' },
     { token: 'districtName', label: 'Təhsil sektoru' },
@@ -353,6 +355,7 @@ export class CertificateEditorComponent implements OnInit, AfterViewInit, OnDest
     private static readonly SAMPLE: Record<Exclude<CertificateFieldType, 'static' | 'qr'>, string> = {
         month: 'may',
         grade: '2-ci',
+        exam: 'Mərkəzləşdirilmiş İmtahanda',
         studentFullName: 'Ələkbərov Rüstəm Rauf oğlu',
         schoolName: 'Sumqayıt şəhər 5 nömrəli məktəb',
         districtName: 'Sumqayıt şəhəri',

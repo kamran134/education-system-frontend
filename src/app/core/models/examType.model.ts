@@ -37,6 +37,10 @@ export interface ExamType {
     nameAz: string;
     levelScaleId: number;
     monthAwardMinRank: number | null;
+    /** Text substituted for {exam} in certificate sentences. */
+    certificateExamPhrase: string;
+    /** false hides the republic-wide «Ayın şagirdi» certificate for this type. */
+    republicCertificateEnabled: boolean;
     isBase: boolean;
     active: boolean;
     sortOrder: number;
@@ -66,6 +70,8 @@ export interface ExamTypeInput {
     nameAz: string;
     levelScaleId: number;
     monthAwardMinRank: number | null;
+    certificateExamPhrase: string;
+    republicCertificateEnabled: boolean;
     isBase: boolean;
     active: boolean;
     sortOrder: number;

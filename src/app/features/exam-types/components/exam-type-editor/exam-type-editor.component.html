@@ -53,6 +53,27 @@
             name="monthAwardMinRank"
             [disabled]="!model.levelScaleId"
           ></app-select>
+
+          <div>
+            <app-input
+              label="Sertifikatda imtahanın adı"
+              [(ngModel)]="model.certificateExamPhrase"
+              name="certificateExamPhrase"
+              [required]="true"
+              [maxLength]="200"
+            ></app-input>
+            <p class="mt-1 text-xs text-gray-500">
+              Sertifikat cümləsində {{ '{exam}' }} yerinə yazılır: “… ayında keçirilən <b>Mərkəzləşdirilmiş İmtahanda</b> … siniflər arasında …”
+            </p>
+          </div>
+        </div>
+
+        <div class="mt-6">
+          <label class="flex items-center gap-2 text-sm text-gray-700">
+            <input type="checkbox" class="rounded border-gray-300" [(ngModel)]="model.republicCertificateEnabled"
+                   name="republicCertificateEnabled" [ngModelOptions]="{standalone: true}">
+            “Respublika üzrə Ayın şagirdi” sertifikatı verilsin
+          </label>
         </div>
 
         <div class="mt-6 flex flex-wrap items-center gap-6">

@@ -4,6 +4,7 @@
 export type CertificateFieldType =
     | 'month'
     | 'grade'
+    | 'exam'
     | 'studentFullName'
     | 'schoolName'
     | 'districtName'
@@ -81,6 +82,8 @@ export interface CertificateData {
     level: string;
     previousLevel: string | null;
     teacherFullName: string;
+    /** Exam name for the {exam} placeholder; absent in snapshots issued before migration 044. */
+    examPhrase?: string;
 }
 
 export interface IssuedCertificate {
