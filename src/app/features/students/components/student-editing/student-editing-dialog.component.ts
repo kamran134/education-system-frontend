@@ -1,14 +1,15 @@
 
-import { Component, Inject, OnInit, OnDestroy } from '@angular/core';
+import { Component, ElementRef, Inject, OnInit, OnDestroy, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { District } from '../../../../core/models/district.model';
 import { School } from '../../../../core/models/school.model';
-import { Student, StudentForCreation } from '../../../../core/models/student.model';
+import { OtherTeacherResults, Student, StudentForCreation } from '../../../../core/models/student.model';
 import { Teacher } from '../../../../core/models/teacher.model';
 import { DistrictService } from '../../../districts/services/district.service';
 import { SchoolService } from '../../../schools/services/school.service';
 import { TeacherService } from '../../../teachers/services/teacher.service';
+import { StudentService } from '../../services/student.service';
 import { FilterParams } from '../../../../core/models/filterParams.model';
 import { ResponseHandlerUtil } from '../../../../core/utils/response-handler.util';
 import { IdUtil } from '../../../../core/utils/id.util';
@@ -38,14 +39,25 @@ export class StudentEditingDialogComponent implements OnInit, OnDestroy {
     selectedTeacher: Teacher | null = null;
     selectedGrade: number | null = null;
 
+    // The rating points of a result belong to the teacher it was earned with. When the teacher changes, only the
+    // admin knows whether the student really moved (points stay) or the code had been wrong (points must follow):
+    // null = not answered yet, saving is refused until it is.
+    moveResults: boolean | null = null;
+    private saveAttempted = false;
+    @ViewChild('moveResultsBlock') private moveResultsBlock?: ElementRef<HTMLElement>;
+    // Results of this year that already count for another teacher, e.g. after a code corrected earlier.
+    otherTeacherResults: OtherTeacherResults[] = [];
+    private originalTeacherCode: number | null = null;
+
     private destroy$ = new Subject<void>();
 
     constructor(
-        public dialogRef: DialogRef<{ action: 'save' | 'delete', data?: Student | StudentForCreation } | undefined>,
+        public dialogRef: DialogRef<{ action: 'save' | 'delete', data?: (Student | StudentForCreation) & { moveResults?: boolean } } | undefined>,
         @Inject(DIALOG_DATA) public data: { student: Student | StudentForCreation, isEditing: boolean, canDelete?: boolean },
         private districtService: DistrictService,
         private schoolService: SchoolService,
-        private teacherService: TeacherService
+        private teacherService: TeacherService,
+        private studentService: StudentService
     ) { }
 
     get modalTitle(): string {
@@ -65,6 +77,17 @@ export class StudentEditingDialogComponent implements OnInit, OnDestroy {
             this.data.student.teacher &&
             this.data.student.grade
         );
+    }
+
+    get showMoveResultsError(): boolean {
+        return this.saveAttempted && this.moveResults === null;
+    }
+
+    /** The first 7 digits of the code are the teacher's code, whichever of the two fields was edited. */
+    get isTeacherChanged(): boolean {
+        return this.data.isEditing
+            && this.originalTeacherCode !== null
+            && Math.floor(Number(this.data.student.code) / 1000) !== this.originalTeacherCode;
     }
 
     get districtOptions(): SelectOption[] {
@@ -173,7 +196,16 @@ export class StudentEditingDialogComponent implements OnInit, OnDestroy {
 
     ngOnInit(): void {
         this.loadDistricts();
-        if (!this.data.isEditing) {
+        if (this.data.isEditing) {
+            const student = this.data.student as Student;
+            this.originalTeacherCode = student.teacher?.code ?? null;
+            this.studentService.getOtherTeacherResults(student.id)
+                .pipe(takeUntil(this.destroy$))
+                .subscribe({
+                    next: (results) => this.otherTeacherResults = results ?? [],
+                    error: (error) => console.error('error', error)
+                });
+        } else {
             this.data.student = {
                 code: 0,
                 fullname: '',
@@ -266,7 +298,13 @@ export class StudentEditingDialogComponent implements OnInit, OnDestroy {
     }
 
     onSave(): void {
-        this.dialogRef.close({ action: 'save', data: this.data.student });
+        if (this.isTeacherChanged && this.moveResults === null) {
+            this.saveAttempted = true;
+            this.moveResultsBlock?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+        }
+        const moveResults = this.moveResults === true && (this.isTeacherChanged || this.otherTeacherResults.length > 0);
+        this.dialogRef.close({ action: 'save', data: { ...this.data.student, ...(moveResults && { moveResults }) } });
     }
 
     onDelete(): void {

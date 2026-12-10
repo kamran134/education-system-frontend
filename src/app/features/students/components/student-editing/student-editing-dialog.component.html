@@ -16,6 +16,39 @@
       [helpText]="data.isEditing ? codeEditHint : ''"
     ></app-input>
 
+      @if (isTeacherChanged) {
+        <fieldset #moveResultsBlock class="space-y-3 rounded-lg border bg-amber-50 p-4" [class]="showMoveResultsError ? 'border-red-500' : 'border-amber-200'">
+          <legend class="sr-only">Əvvəlki reytinq xalları</legend>
+          <p class="text-sm font-medium text-gray-900">
+            Layihə müəllimi dəyişir. Bu tədris ilinin əvvəlki reytinq xalları kimə hesablansın?
+          </p>
+          <label class="flex cursor-pointer items-start gap-2 text-sm text-gray-700">
+            <input type="radio" class="mt-0.5" name="moveResults" [value]="true" [(ngModel)]="moveResults" />
+            <span><b>Yeni müəllimə</b> — iş nömrəsi səhv idi, düzəldilir</span>
+          </label>
+          <label class="flex cursor-pointer items-start gap-2 text-sm text-gray-700">
+            <input type="radio" class="mt-0.5" name="moveResults" [value]="false" [(ngModel)]="moveResults" />
+            <span><b>Əvvəlki müəllimə</b> — şagird həqiqətən müəllimini dəyişib</span>
+          </label>
+          @if (showMoveResultsError) {
+            <p class="text-sm text-red-600">Yadda saxlamaq üçün birini seçin.</p>
+          }
+        </fieldset>
+      } @else if (otherTeacherResults.length > 0) {
+        <div class="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-gray-700">
+          <p class="font-medium text-gray-900">Bu tədris ilinin bəzi nəticələri başqa müəllimə hesablanıb:</p>
+          <ul class="list-inside list-disc">
+            @for (r of otherTeacherResults; track r.teacherId) {
+              <li>{{ r.teacherName ?? 'Müəllimsiz' }}@if (r.teacherCode) { ({{ r.teacherCode }})} — {{ r.count }} nəticə, {{ r.points }} xal</li>
+            }
+          </ul>
+          <label class="flex cursor-pointer items-start gap-2">
+            <input type="checkbox" class="mt-0.5" name="moveResults" [ngModel]="moveResults === true" (ngModelChange)="moveResults = $event" />
+            <span>Bu xallar indiki layihə müəlliminə keçirilsin (iş nömrəsi səhv idi)</span>
+          </label>
+        </div>
+      }
+
       <app-input
         label="Şagirdin soyadı, adı, ata adı"
         placeholder="Soyadı, adı, ata adı"

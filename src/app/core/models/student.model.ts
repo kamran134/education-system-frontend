@@ -65,6 +65,15 @@ export interface Student {
     yearGrade?: number | null;
 }
 
+/** Current-year results of a student that count for another teacher (GET /students/:id/other-teacher-results). */
+export interface OtherTeacherResults {
+    teacherId: number | null;
+    teacherCode: number | null;
+    teacherName: string | null;
+    count: number;
+    points: number;
+}
+
 export interface StudentForCreation {
     fullname: string;
     code: number;

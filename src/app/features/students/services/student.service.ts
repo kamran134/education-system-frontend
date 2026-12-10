@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { ConfigService } from '../../../core/services/config.service';
 import { FilterParams } from '../../../core/models/filterParams.model';
-import { RepairingResults, Student, StudentResponse, StudentWithResult, StudentWithResultResponse, StudentApiResponse } from '../../../core/models/student.model';
+import { OtherTeacherResults, RepairingResults, Student, StudentResponse, StudentWithResult, StudentWithResultResponse, StudentApiResponse } from '../../../core/models/student.model';
 import { Observable } from 'rxjs';
 import { ApiResponse } from '../../../core/models/response.model';
 import { ResponseHandlerUtil } from '../../../core/utils/response-handler.util';
@@ -108,7 +108,15 @@ export class StudentService {
             .pipe(map(response => ResponseHandlerUtil.extractData(response)));
     }
 
-    updateStudent(student: Student): Observable<StudentWithResult> {
+    /** This year's results that count for a teacher other than the student's current one (result snapshot). */
+    getOtherTeacherResults(studentId: string | number): Observable<OtherTeacherResults[]> {
+        const url: string = `${this.configService.getApiUrl()}/students/${studentId}/other-teacher-results`;
+        return this.http.get<ApiResponse<OtherTeacherResults[]>>(url, { withCredentials: true })
+            .pipe(map(response => ResponseHandlerUtil.extractData(response)));
+    }
+
+    /** moveResults: the code was wrong, so this year's results must count for the student's (new) teacher. */
+    updateStudent(student: Student & { moveResults?: boolean }): Observable<StudentWithResult> {
         const url: string = `${this.configService.getApiUrl()}/students/${student.id}`;
         return this.http.put<ApiResponse<StudentWithResult>>(url, student, { withCredentials: true })
             .pipe(map(response => ResponseHandlerUtil.extractData(response)));
