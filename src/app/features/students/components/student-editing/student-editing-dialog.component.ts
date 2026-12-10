@@ -90,6 +90,13 @@ export class StudentEditingDialogComponent implements OnInit, OnDestroy {
             && Math.floor(Number(this.data.student.code) / 1000) !== this.originalTeacherCode;
     }
 
+    /** From "teacher unknown yet" (teacher code ...99) to a real one: the server moves the points itself, nothing to ask. */
+    get leavesUnknownTeacher(): boolean {
+        return this.isTeacherChanged
+            && this.originalTeacherCode! % 100 === 99
+            && Math.floor(Number(this.data.student.code) / 1000) % 100 !== 99;
+    }
+
     get districtOptions(): SelectOption[] {
         return this.districts.map(district => ({
             value: district.id,
@@ -298,7 +305,7 @@ export class StudentEditingDialogComponent implements OnInit, OnDestroy {
     }
 
     onSave(): void {
-        if (this.isTeacherChanged && this.moveResults === null) {
+        if (this.isTeacherChanged && !this.leavesUnknownTeacher && this.moveResults === null) {
             this.saveAttempted = true;
             this.moveResultsBlock?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
             return;

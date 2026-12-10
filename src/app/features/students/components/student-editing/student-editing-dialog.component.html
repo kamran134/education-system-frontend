@@ -16,7 +16,11 @@
       [helpText]="data.isEditing ? codeEditHint : ''"
     ></app-input>
 
-      @if (isTeacherChanged) {
+      @if (leavesUnknownTeacher) {
+        <p class="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-gray-700">
+          Əvvəlki müəllim məlum deyildi (99). Bu tədris ilinin həmin kodla yazılmış reytinq xalları avtomatik yeni müəllimə keçəcək.
+        </p>
+      } @else if (isTeacherChanged) {
         <fieldset #moveResultsBlock class="space-y-3 rounded-lg border bg-amber-50 p-4" [class]="showMoveResultsError ? 'border-red-500' : 'border-amber-200'">
           <legend class="sr-only">Əvvəlki reytinq xalları</legend>
           <p class="text-sm font-medium text-gray-900">
