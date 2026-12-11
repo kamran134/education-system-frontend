@@ -21,15 +21,23 @@
           class="group cursor-pointer rounded-xl border border-gray-200 bg-white overflow-hidden hover:border-primary-400 hover:shadow-md transition-all">
           <div class="aspect-[210/297] bg-gray-100 relative overflow-hidden">
             @if (slot.template) {
-              <img [src]="imageUrl(slot.template)" [alt]="slot.levelLabel" class="w-full h-full object-cover" />
-              <div class="absolute top-2 right-2 flex gap-1">
-                <button
-                  (click)="confirmDelete(slot.template, $event)"
-                  class="p-1.5 rounded-lg bg-white/90 text-gray-500 hover:text-red-600 hover:bg-white shadow-sm transition-colors"
-                  title="Sil">
-                  <lucide-icon [img]="Trash2" class="w-4 h-4"></lucide-icon>
-                </button>
-              </div>
+              <img [src]="imageUrl(slot.template)" [alt]="slot.levelLabel" class="w-full h-full object-cover"
+                [class.grayscale]="!slot.template.active" [class.opacity-50]="!slot.template.active" />
+              @if (slot.template.active) {
+                <div class="absolute top-2 right-2 flex gap-1">
+                  <button
+                    (click)="confirmDeactivate(slot.template, $event)"
+                    class="p-1.5 rounded-lg bg-white/90 text-gray-500 hover:text-red-600 hover:bg-white shadow-sm transition-colors"
+                    title="Deaktiv et"
+                    aria-label="Deaktiv et">
+                    <lucide-icon [img]="PowerOff" class="w-4 h-4"></lucide-icon>
+                  </button>
+                </div>
+              } @else {
+                <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-red-600 text-white text-xs font-medium shadow-sm">
+                  Deaktiv
+                </span>
+              }
             } @else {
               <div class="w-full h-full flex flex-col items-center justify-center text-gray-300 group-hover:text-primary-400 transition-colors">
                 <lucide-icon [img]="ImageOff" class="w-10 h-10 mb-2"></lucide-icon>
@@ -43,9 +51,20 @@
             @if (slot.template?.femaleImagePath) {
               <div class="mt-1 text-xs text-pink-600">Qız variantı var</div>
             }
-            <div class="mt-2 text-xs font-medium" [class.text-green-600]="slot.template" [class.text-gray-400]="!slot.template">
-              {{ slot.template ? (slot.template.fields.length + ' sahə tənzimlənib') : 'Şablon yüklənməyib' }}
-            </div>
+            @if (slot.template && !slot.template.active) {
+              <div class="mt-2 text-xs font-medium text-red-600">Bu şablon üzrə sertifikat yüklənmir</div>
+              <button
+                (click)="activate(slot.template, $event)"
+                [disabled]="activatingId !== null"
+                class="mt-2 w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-green-600 text-white text-xs font-medium hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors">
+                <lucide-icon [img]="Power" class="w-4 h-4"></lucide-icon>
+                {{ activatingId === slot.template.id ? 'Aktivləşdirilir...' : 'Aktivləşdir' }}
+              </button>
+            } @else {
+              <div class="mt-2 text-xs font-medium" [class.text-green-600]="slot.template" [class.text-gray-400]="!slot.template">
+                {{ slot.template ? (slot.template.fields.length + ' sahə tənzimlənib') : 'Şablon yüklənməyib' }}
+              </div>
+            }
           </div>
         </div>
       }
@@ -95,16 +114,16 @@
   </app-modal>
 }
 
-@if (deleteTarget) {
+@if (deactivateTarget) {
   <app-modal
-    title="Şablonu silmək"
-    subtitle="Bu əməliyyat geri qaytarılmır"
+    title="Şablonu deaktiv etmək"
+    subtitle="Sonradan yenidən aktivləşdirmək olar"
     size="sm"
-    [buttons]="deleteModalButtons"
-    (closed)="deleteTarget = null">
+    [buttons]="deactivateModalButtons"
+    (closed)="deactivateTarget = null">
     <p class="text-sm text-gray-700">
-      «{{ deleteTarget.name }}» şablonunu silmək istədiyinizə əminsiniz? Artıq verilmiş sertifikatlara təsir etməyəcək —
-      onlar öz nüsxələrini saxlayır.
+      «{{ deactivateTarget.name }}» şablonunu deaktiv etmək istədiyinizə əminsiniz? Bu şablon üzrə yeni sertifikat
+      yükləmək mümkün olmayacaq. Artıq verilmiş sertifikatlara təsir etməyəcək — onlar öz nüsxələrini saxlayır.
     </p>
   </app-modal>
 }
