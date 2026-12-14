@@ -39,7 +39,7 @@ export interface ExamType {
     monthAwardMinRank: number | null;
     /** Text substituted for {exam} in certificate sentences. */
     certificateExamPhrase: string;
-    /** false hides the republic-wide «Ayın şagirdi» certificate for this type. */
+    /** false switches the republic-wide «Ayın şagirdi» off for this type: title, +5 points and certificate. */
     republicCertificateEnabled: boolean;
     isBase: boolean;
     active: boolean;
