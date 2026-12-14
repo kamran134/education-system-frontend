@@ -57,12 +57,14 @@ export class CertificateService {
         levelCode: string | null;
         name: string;
         image: File;
+        examTypeId: number | null;
     }): Observable<CertificateTemplate> {
         const form = new FormData();
         form.append('image', data.image);
         form.append('awardCode', data.awardCode);
         if (data.levelCode) form.append('levelCode', data.levelCode);
         form.append('name', data.name);
+        if (data.examTypeId !== null) form.append('examTypeId', String(data.examTypeId));
         return this.http
             .post<ApiResponse<CertificateTemplate>>(`${this.baseUrl}/templates`, form)
             .pipe(map((r) => ResponseHandlerUtil.extractData<CertificateTemplate>(r)));

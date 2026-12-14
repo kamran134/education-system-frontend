@@ -59,6 +59,8 @@ export interface CertificateTemplate {
     id: number;
     awardCode: string;
     levelCode: string | null;
+    /** null = common template (used by every exam type without its own); otherwise this exam type only. */
+    examTypeId: number | null;
     name: string;
     imagePath: string;
     imageWidth: number;

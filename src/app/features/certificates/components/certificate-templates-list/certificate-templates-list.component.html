@@ -5,11 +5,39 @@
         <lucide-icon [img]="Award" class="w-6 h-6 text-primary-600"></lucide-icon>
         Sertifikat şablonları
       </h1>
-      <p class="text-sm text-gray-500 mt-1">
-        Hər pillə üçün şablon şəkli yükləyin və sahələrin yerini konstruktorda tənzimləyin.
-      </p>
+      <p class="text-sm text-gray-500 mt-1">{{ subtitleText }}</p>
     </div>
   </div>
+
+  @if (!isLoading) {
+    <div class="flex flex-wrap gap-2">
+      <button
+        type="button"
+        (click)="selectExamType(null)"
+        class="px-3 py-1.5 rounded-full border text-sm font-medium transition-colors"
+        [ngClass]="selectedExamTypeId === null
+          ? 'bg-primary-600 border-primary-600 text-white'
+          : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700'">
+        Ümumi
+      </button>
+      @for (type of examTypes; track type.id) {
+        <button
+          type="button"
+          (click)="selectExamType(type.id)"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm font-medium transition-colors"
+          [ngClass]="selectedExamTypeId === type.id
+            ? 'bg-primary-600 border-primary-600 text-white'
+            : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50 dark:bg-gray-800 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700'">
+          {{ type.nameAz }}
+          @if (templateCount(type.id) > 0) {
+            <span class="min-w-5 px-1.5 rounded-full bg-primary-100 text-primary-700 text-xs leading-5 text-center">
+              {{ templateCount(type.id) }}
+            </span>
+          }
+        </button>
+      }
+    </div>
+  }
 
   @if (isLoading) {
     <div class="text-center py-12 text-gray-500">Yüklənir...</div>
@@ -18,7 +46,8 @@
       @for (slot of slots; track slot.awardCode + slot.levelCode) {
         <div
           (click)="openEditor(slot)"
-          class="group cursor-pointer rounded-xl border border-gray-200 bg-white overflow-hidden hover:border-primary-400 hover:shadow-md transition-all">
+          class="group rounded-xl border border-gray-200 bg-white overflow-hidden transition-all"
+          [ngClass]="slot.unavailable ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:border-primary-400 hover:shadow-md'">
           <div class="aspect-[210/297] bg-gray-100 relative overflow-hidden">
             @if (slot.template) {
               <img [src]="imageUrl(slot.template)" [alt]="slot.levelLabel" class="w-full h-full object-cover"
@@ -38,6 +67,8 @@
                   Deaktiv
                 </span>
               }
+            } @else if (slot.commonTemplate) {
+              <img [src]="imageUrl(slot.commonTemplate)" [alt]="slot.levelLabel" class="w-full h-full object-cover opacity-40" />
             } @else {
               <div class="w-full h-full flex flex-col items-center justify-center text-gray-300 group-hover:text-primary-400 transition-colors">
                 <lucide-icon [img]="ImageOff" class="w-10 h-10 mb-2"></lucide-icon>
@@ -60,6 +91,10 @@
                 <lucide-icon [img]="Power" class="w-4 h-4"></lucide-icon>
                 {{ activatingId === slot.template.id ? 'Aktivləşdirilir...' : 'Aktivləşdir' }}
               </button>
+            } @else if (slot.unavailable) {
+              <div class="mt-2 text-xs font-medium text-gray-400">Bu imtahan növü üçün verilmir</div>
+            } @else if (slot.commonTemplate) {
+              <div class="mt-2 text-xs font-medium text-gray-500">Ümumi şablon istifadə olunur</div>
             } @else {
               <div class="mt-2 text-xs font-medium" [class.text-green-600]="slot.template" [class.text-gray-400]="!slot.template">
                 {{ slot.template ? (slot.template.fields.length + ' sahə tənzimlənib') : 'Şablon yüklənməyib' }}
@@ -75,7 +110,7 @@
 @if (isCreateModalOpen) {
   <app-modal
     title="Yeni şablon"
-    [subtitle]="createAwardCode + ' — ' + createLevelCode"
+    [subtitle]="createSubtitle"
     size="sm"
     [buttons]="createModalButtons"
     (closed)="isCreateModalOpen = false">

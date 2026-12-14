@@ -4,6 +4,8 @@ import { Router } from '@angular/router';
 import { of } from 'rxjs';
 import { CertificateTemplatesListComponent } from './certificate-templates-list.component';
 import { CertificateService } from '../../services/certificate.service';
+import { ExamTypeService } from '../../../exam-types/services/exam-type.service';
+import { ExamType } from '../../../../core/models/examType.model';
 import { ConfigService } from '../../../../core/services/config.service';
 import { ToastService } from '../../../../shared/components/ui/toast/toast.service';
 import { CertificateField, CertificateTemplate } from '../../../../core/models/certificate.model';
@@ -13,10 +15,13 @@ describe('CertificateTemplatesListComponent', () => {
     let service: jasmine.SpyObj<CertificateService>;
     let router: jasmine.SpyObj<Router>;
 
-    const template = (id: number, levelCode: string, active: boolean): CertificateTemplate => ({
+    const examType = { id: 7, nameAz: 'İngilis dili', active: true, sortOrder: 1, republicCertificateEnabled: false } as ExamType;
+
+    const template = (id: number, levelCode: string, active: boolean, examTypeId: number | null = null): CertificateTemplate => ({
         id,
         awardCode: 'developing_student',
         levelCode,
+        examTypeId,
         name: `İnkişaf edən şagird — ${levelCode}`,
         imagePath: '',
         imageWidth: 2480,
@@ -34,6 +39,8 @@ describe('CertificateTemplatesListComponent', () => {
         );
 
     beforeEach(() => {
+        // The component remembers the selected exam type per browser tab; tests must not inherit it.
+        sessionStorage.removeItem('certificateTemplates:examTypeId');
         service = jasmine.createSpyObj('CertificateService', [
             'listTemplates',
             'getTemplate',
@@ -49,6 +56,7 @@ describe('CertificateTemplatesListComponent', () => {
                 provideNoopAnimations(),
                 { provide: CertificateService, useValue: service },
                 { provide: Router, useValue: router },
+                { provide: ExamTypeService, useValue: { getExamTypes: () => of([examType]) } },
                 { provide: ConfigService, useValue: { resolveAssetUrl: () => null } },
                 { provide: ToastService, useValue: jasmine.createSpyObj('ToastService', ['show']) },
             ],
@@ -85,5 +93,23 @@ describe('CertificateTemplatesListComponent', () => {
 
         fixture.componentInstance.deactivateModalButtons[1].action();
         expect(service.deleteTemplate).toHaveBeenCalledOnceWith(2);
+    });
+
+    it('uses the exam type own template in a type view, not the common one', () => {
+        service.listTemplates.and.returnValue(of([template(1, 'D', true), template(2, 'D', true, 7)]));
+        fixture.componentInstance.ngOnInit();
+        fixture.componentInstance.selectExamType(7);
+        fixture.detectChanges();
+
+        const slot = fixture.componentInstance.slots.find((s) => s.awardCode === 'developing_student' && s.levelCode === 'D')!;
+        expect(slot.template?.id).toBe(2);
+        expect(slot.commonTemplate).toBeNull();
+
+        // A level without an own template falls back to the dimmed common one, if it exists.
+        service.listTemplates.and.returnValue(of([template(1, 'D', true)]));
+        fixture.componentInstance.ngOnInit();
+        const fallback = fixture.componentInstance.slots.find((s) => s.levelCode === 'D')!;
+        expect(fallback.template).toBeNull();
+        expect(fallback.commonTemplate?.id).toBe(1);
     });
 });

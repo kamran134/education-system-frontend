@@ -2,13 +2,15 @@ import { Component, OnInit, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { switchMap } from 'rxjs';
+import { forkJoin, switchMap } from 'rxjs';
 import { LucideAngularModule, Award, Plus, Pencil, Power, PowerOff, ImageOff } from 'lucide-angular';
 import { SelectComponent, SelectOption } from '../../../../shared/components/ui/form-controls/select/select.component';
 import { InputComponent } from '../../../../shared/components/ui/form-controls/input/input.component';
 import { ModalComponent, ModalButton } from '../../../../shared/components/ui/modal/modal.component';
 import { ToastService } from '../../../../shared/components/ui/toast/toast.service';
 import { ConfigService } from '../../../../core/services/config.service';
+import { ExamTypeService } from '../../../exam-types/services/exam-type.service';
+import { ExamType } from '../../../../core/models/examType.model';
 import { CertificateService } from '../../services/certificate.service';
 import {
     CERTIFICATE_AWARDS,
@@ -22,7 +24,14 @@ interface TemplateSlot {
     levelCode: string | null;
     levelLabel: string;
     template: CertificateTemplate | null;
+    /** Type view only: the common template that is used while the type has no own one. */
+    commonTemplate: CertificateTemplate | null;
+    /** Type view only: the award is switched off for the exam type, the slot is not clickable. */
+    unavailable: boolean;
 }
+
+const REPUBLIC_AWARD_CODE = 'republic_wide_student_of_the_month';
+const SELECTED_EXAM_TYPE_KEY = 'certificateTemplates:examTypeId';
 
 @Component({
     selector: 'app-certificate-templates-list',
@@ -42,6 +51,11 @@ export class CertificateTemplatesListComponent implements OnInit {
 
     slots: TemplateSlot[] = [];
     isLoading = true;
+
+    examTypes: ExamType[] = [];
+    /** null = «Ümumi» (common templates). */
+    selectedExamTypeId: number | null = Number(sessionStorage.getItem(SELECTED_EXAM_TYPE_KEY)) || null;
+    private allTemplates: CertificateTemplate[] = [];
 
     isCreateModalOpen = false;
     createAwardCode: string = DEVELOPING_STUDENT_AWARD;
@@ -66,8 +80,34 @@ export class CertificateTemplatesListComponent implements OnInit {
         return this.createLevelOptions.length > 0;
     }
 
+    get selectedExamType(): ExamType | null {
+        return this.examTypes.find((t) => t.id === this.selectedExamTypeId) ?? null;
+    }
+
+    get subtitleText(): string {
+        return this.selectedExamType
+            ? 'Bu imtahan növü üçün ayrıca şablonlar. Ayrıca şablon yoxdursa, ümumi şablon istifadə olunur.'
+            : 'Hər pillə üçün şablon şəkli yükləyin və sahələrin yerini konstruktorda tənzimləyin. Öz şablonu olmayan bütün imtahan növləri üçün istifadə olunur.';
+    }
+
+    get createSubtitle(): string {
+        return `${this.selectedExamType?.nameAz ?? 'Ümumi'}`;
+    }
+
+    templateCount(examTypeId: number): number {
+        return this.allTemplates.filter((t) => t.examTypeId === examTypeId).length;
+    }
+
+    selectExamType(examTypeId: number | null): void {
+        this.selectedExamTypeId = examTypeId;
+        // Kept for the browser tab, so coming back from the editor lands on the same exam type.
+        sessionStorage.setItem(SELECTED_EXAM_TYPE_KEY, examTypeId === null ? '' : String(examTypeId));
+        this.slots = this.buildSlots(this.allTemplates);
+    }
+
     constructor(
         private certificateService: CertificateService,
+        private examTypeService: ExamTypeService,
         private configService: ConfigService,
         private toast: ToastService,
         private router: Router
@@ -79,8 +119,16 @@ export class CertificateTemplatesListComponent implements OnInit {
 
     private load(): void {
         this.isLoading = true;
-        this.certificateService.listTemplates().subscribe({
-            next: (templates) => {
+        forkJoin({
+            templates: this.certificateService.listTemplates(),
+            examTypes: this.examTypeService.getExamTypes(),
+        }).subscribe({
+            next: ({ templates, examTypes }) => {
+                this.examTypes = examTypes
+                    .filter((t) => t.active)
+                    .sort((a, b) => a.sortOrder - b.sortOrder || a.nameAz.localeCompare(b.nameAz, 'az'));
+                if (this.selectedExamTypeId !== null && !this.selectedExamType) this.selectedExamTypeId = null;
+                this.allTemplates = templates;
                 this.slots = this.buildSlots(templates);
                 this.isLoading = false;
             },
@@ -95,14 +143,23 @@ export class CertificateTemplatesListComponent implements OnInit {
         const slots: TemplateSlot[] = [];
         for (const award of CERTIFICATE_AWARDS) {
             for (const level of award.levels) {
-                const template =
-                    templates.find((t) => t.awardCode === award.code && t.levelCode === level.code) ?? null;
+                const find = (examTypeId: number | null) =>
+                    templates.find(
+                        (t) => t.awardCode === award.code && t.levelCode === level.code && t.examTypeId === examTypeId
+                    ) ?? null;
+                const template = find(this.selectedExamTypeId);
                 slots.push({
                     awardCode: award.code,
                     awardLabel: award.label,
                     levelCode: level.code,
                     levelLabel: level.label,
                     template,
+                    commonTemplate:
+                        this.selectedExamTypeId !== null && !template && find(null)?.active ? find(null) : null,
+                    unavailable:
+                        this.selectedExamTypeId !== null &&
+                        award.code === REPUBLIC_AWARD_CODE &&
+                        this.selectedExamType?.republicCertificateEnabled === false,
                 });
             }
         }
@@ -114,6 +171,7 @@ export class CertificateTemplatesListComponent implements OnInit {
     }
 
     openEditor(slot: TemplateSlot): void {
+        if (slot.unavailable) return;
         if (slot.template) {
             this.router.navigate(['/admin/certificates', slot.template.id]);
         } else {
@@ -124,7 +182,9 @@ export class CertificateTemplatesListComponent implements OnInit {
     openCreateModal(slot: TemplateSlot): void {
         this.createAwardCode = slot.awardCode;
         this.createLevelCode = slot.levelCode;
-        this.createName = `${slot.awardLabel} — ${slot.levelLabel}`;
+        this.createName =
+            `${slot.awardLabel} — ${slot.levelLabel}` +
+            (this.selectedExamType ? ` — ${this.selectedExamType.nameAz}` : '');
         this.selectedFile = null;
         this.isCreateModalOpen = true;
     }
@@ -156,6 +216,7 @@ export class CertificateTemplatesListComponent implements OnInit {
                 levelCode: this.createLevelCode || null,
                 name: this.createName.trim(),
                 image: this.selectedFile,
+                examTypeId: this.selectedExamTypeId,
             })
             .subscribe({
                 next: (template) => {
