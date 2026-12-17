@@ -5,7 +5,6 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { ExamResult } from '../../../../core/models/examResult.model';
 import { InputComponent } from '../../../../shared/components/ui/form-controls/input/input.component';
 import { ModalComponent, ModalButton } from '../../../../shared/components/ui/modal/modal.component';
-import { SelectComponent, SelectOption } from '../../../../shared/components/ui/form-controls/select/select.component';
 import { AuthService } from '../../../../core/services/auth.service';
 import { formatScorePercentOrTotal } from '../../../../core/utils/score-percent.util';
 
@@ -15,28 +14,13 @@ import { formatScorePercentOrTotal } from '../../../../core/utils/score-percent.
         CommonModule,
         FormsModule,
         InputComponent,
-        ModalComponent,
-        SelectComponent
+        ModalComponent
     ],
     templateUrl: './result-editing-dialog.component.html',
     styleUrl: './result-editing-dialog.component.scss'
 })
 export class ResultEditingDialogComponent {
     editedResult: Partial<ExamResult>;
-    gradeOptions: SelectOption[] = [
-        { value: 1, label: '1' },
-        { value: 2, label: '2' },
-        { value: 3, label: '3' },
-        { value: 4, label: '4' },
-        { value: 5, label: '5' },
-        { value: 6, label: '6' },
-        { value: 7, label: '7' },
-        { value: 8, label: '8' },
-        { value: 9, label: '9' },
-        { value: 10, label: '10' },
-        { value: 11, label: '11' }
-    ];
-
     constructor(
         public dialogRef: DialogRef<{ action: 'save' | 'delete', data?: any } | undefined>,
         @Inject(DIALOG_DATA) public data: { result: ExamResult, canDelete?: boolean },
