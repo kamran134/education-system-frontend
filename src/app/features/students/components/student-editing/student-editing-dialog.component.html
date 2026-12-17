@@ -93,9 +93,18 @@
         placeholder="Sinfi seçin"
         [options]="gradeOptions"
         [(ngModel)]="data.student.grade"
+        (ngModelChange)="onGradeChanged($event)"
         name="grade"
         [required]="true"
       ></app-select>
+      @if (gradeImpact?.error) {
+        <p class="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700">{{ gradeImpact?.error }}</p>
+      } @else if (gradeImpact && gradeImpact.resultCount > 0) {
+        <p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-gray-700">
+          Diqqət: bu tədris ilinin <b>{{ gradeImpact.resultCount }}</b> nəticəsində də sinif <b>{{ data.student.grade }}</b> olacaq@if (gradeImpact.certificateCount > 0) {,
+          <b>{{ gradeImpact.certificateCount }}</b> verilmiş sertifikatda da}. Reytinqlər yenidən hesablanacaq.
+        </p>
+      }
 
       <app-select
         label="Şagirdin müəllimi"

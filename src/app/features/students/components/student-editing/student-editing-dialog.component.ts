@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { District } from '../../../../core/models/district.model';
 import { School } from '../../../../core/models/school.model';
-import { OtherTeacherResults, Student, StudentForCreation } from '../../../../core/models/student.model';
+import { GradeChangeImpact, OtherTeacherResults, Student, StudentForCreation } from '../../../../core/models/student.model';
 import { Teacher } from '../../../../core/models/teacher.model';
 import { DistrictService } from '../../../districts/services/district.service';
 import { SchoolService } from '../../../schools/services/school.service';
@@ -16,7 +16,7 @@ import { IdUtil } from '../../../../core/utils/id.util';
 import { InputComponent } from '../../../../shared/components/ui/form-controls/input/input.component';
 import { ModalComponent, ModalButton } from '../../../../shared/components/ui/modal/modal.component';
 import { SelectComponent, SelectOption } from '../../../../shared/components/ui/form-controls/select/select.component';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, of, switchMap, takeUntil } from 'rxjs';
 
 @Component({
     selector: 'app-student-editing',
@@ -37,7 +37,6 @@ export class StudentEditingDialogComponent implements OnInit, OnDestroy {
     selectedDistrict: District | null = null;
     selectedSchool: School | null = null;
     selectedTeacher: Teacher | null = null;
-    selectedGrade: number | null = null;
 
     // The rating points of a result belong to the teacher it was earned with. When the teacher changes, only the
     // admin knows whether the student really moved (points stay) or the code had been wrong (points must follow):
@@ -48,6 +47,10 @@ export class StudentEditingDialogComponent implements OnInit, OnDestroy {
     // Results of this year that already count for another teacher, e.g. after a code corrected earlier.
     otherTeacherResults: OtherTeacherResults[] = [];
     private originalTeacherCode: number | null = null;
+    // This year's results take the card grade (backend 050): a changed grade rewrites them too, the dialog says so first.
+    gradeImpact: GradeChangeImpact | null = null;
+    private originalGrade: number | null = null;
+    private gradeChange$ = new Subject<number>();
 
     private destroy$ = new Subject<void>();
 
@@ -75,7 +78,8 @@ export class StudentEditingDialogComponent implements OnInit, OnDestroy {
             this.data.student.district &&
             this.data.student.school &&
             this.data.student.teacher &&
-            this.data.student.grade
+            this.data.student.grade &&
+            !this.gradeImpact?.error
         );
     }
 
@@ -206,6 +210,16 @@ export class StudentEditingDialogComponent implements OnInit, OnDestroy {
         if (this.data.isEditing) {
             const student = this.data.student as Student;
             this.originalTeacherCode = student.teacher?.code ?? null;
+            this.originalGrade = student.grade ?? null;
+            this.gradeChange$
+                .pipe(
+                    switchMap((grade) => grade === this.originalGrade ? of(null) : this.studentService.getGradeChangeImpact(student.id, grade)),
+                    takeUntil(this.destroy$)
+                )
+                .subscribe({
+                    next: (impact) => this.gradeImpact = impact,
+                    error: (error) => console.error('error', error)
+                });
             this.studentService.getOtherTeacherResults(student.id)
                 .pipe(takeUntil(this.destroy$))
                 .subscribe({
@@ -300,8 +314,9 @@ export class StudentEditingDialogComponent implements OnInit, OnDestroy {
         }
     }
 
-    onGradeSelectChanged(): void {
-        this.data.student.grade = this.selectedGrade as number;
+    onGradeChanged(grade: number): void {
+        this.gradeImpact = null;
+        if (this.data.isEditing && grade) this.gradeChange$.next(Number(grade));
     }
 
     onSave(): void {

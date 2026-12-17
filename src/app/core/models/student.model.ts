@@ -66,6 +66,16 @@ export interface Student {
 }
 
 /** Current-year results of a student that count for another teacher (GET /students/:id/other-teacher-results). */
+/** What a new card grade does to this year's results (GET /students/:id/grade-change-impact). */
+export interface GradeChangeImpact {
+    /** This year's results whose grade follows the card; 0 when this year's results can't be changed. */
+    resultCount: number;
+    /** Live certificates issued on those results — they get the new grade too. */
+    certificateCount: number;
+    /** Set when the server will refuse the change (a result's section doesn't cover the new grade). */
+    error: string | null;
+}
+
 export interface OtherTeacherResults {
     teacherId: number | null;
     teacherCode: number | null;

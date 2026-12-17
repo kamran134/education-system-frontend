@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { ConfigService } from '../../../core/services/config.service';
 import { FilterParams } from '../../../core/models/filterParams.model';
-import { OtherTeacherResults, RepairingResults, Student, StudentResponse, StudentWithResult, StudentWithResultResponse, StudentApiResponse } from '../../../core/models/student.model';
+import { GradeChangeImpact, OtherTeacherResults, RepairingResults, Student, StudentResponse, StudentWithResult, StudentWithResultResponse, StudentApiResponse } from '../../../core/models/student.model';
 import { Observable } from 'rxjs';
 import { ApiResponse } from '../../../core/models/response.model';
 import { ResponseHandlerUtil } from '../../../core/utils/response-handler.util';
@@ -109,6 +109,12 @@ export class StudentService {
     }
 
     /** This year's results that count for a teacher other than the student's current one (result snapshot). */
+    getGradeChangeImpact(studentId: string | number, grade: number): Observable<GradeChangeImpact> {
+        const url: string = `${this.configService.getApiUrl()}/students/${studentId}/grade-change-impact?grade=${grade}`;
+        return this.http.get<ApiResponse<GradeChangeImpact>>(url, { withCredentials: true })
+            .pipe(map(response => ResponseHandlerUtil.extractData(response)));
+    }
+
     getOtherTeacherResults(studentId: string | number): Observable<OtherTeacherResults[]> {
         const url: string = `${this.configService.getApiUrl()}/students/${studentId}/other-teacher-results`;
         return this.http.get<ApiResponse<OtherTeacherResults[]>>(url, { withCredentials: true })
