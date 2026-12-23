@@ -1,11 +1,10 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { ToastService } from '../../../../shared/components/ui/toast/toast.service';
 import { Dialog } from '@angular/cdk/dialog';
-import { Subject } from 'rxjs';
-import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { Subscription } from 'rxjs';
 
 // Core models and services
 import { Exam, ExamResponse } from '../../../../core/models/exam.model';
@@ -14,13 +13,14 @@ import { FilterParams } from '../../../../core/models/filterParams.model';
 // Services
 import { ExamService } from '../../services/exam.service';
 import { AuthService } from '../../../../core/services/auth.service';
-import { FilterMemoryService } from '../../../../core/services/filter-memory.service';
 
 // UI Components
-import { LucideAngularModule, Plus, RefreshCw, Edit, Trash2, Calendar, ChevronDown, ChevronUp, BookOpen } from 'lucide-angular';
+import { LucideAngularModule, Plus, RefreshCw, Edit, Trash2, Calendar, BookOpen } from 'lucide-angular';
 import { ListLayoutComponent, ActionButton } from '../../../../shared/components/ui/list-layout/list-layout.component';
 import { DataTableComponent, TableColumn, TableAction, PaginationEvent } from '../../../../shared/components/ui/data-table/data-table.component';
 import { TABLE_PAGE_SIZE_DEFAULT } from '../../../../shared/components/ui/data-table/table-defaults';
+import { FilterPanelComponent } from '../../../../shared/components/ui/filter-panel/filter-panel.component';
+import { SelectComponent, SelectOption } from '../../../../shared/components/ui/form-controls/select/select.component';
 import { FullscreenPanelComponent } from '../../../../shared/components/ui/fullscreen-panel/fullscreen-panel.component';
 
 // Dialogs
@@ -40,12 +40,14 @@ import { ExamType } from '../../../../core/models/examType.model';
     LucideAngularModule,
     ListLayoutComponent,
     DataTableComponent,
-    FullscreenPanelComponent
+    FullscreenPanelComponent,
+    FilterPanelComponent,
+    SelectComponent
 ],
     templateUrl: './exams-list.component.html',
     styleUrls: ['./exams-list.component.scss']
 })
-export class ExamsListComponent implements OnInit, OnDestroy {
+export class ExamsListComponent implements OnInit {
     // Data
     exams: Exam[] = [];
 
@@ -71,12 +73,10 @@ export class ExamsListComponent implements OnInit, OnDestroy {
     selectedExamTypeId: number | null = null;
     examTypes: ExamType[] = [];
 
-    // Search debounce
-    private searchSubject = new Subject<string>();
-    private destroy$ = new Subject<void>();
+    private loadSubscription?: Subscription;
 
     // Filter options
-    availableYears: number[] = [];
+    availableYears: SelectOption[] = [];
     availableMonths = [
         { value: 1, label: 'Yanvar' },
         { value: 2, label: 'Fevral' },
@@ -91,9 +91,6 @@ export class ExamsListComponent implements OnInit, OnDestroy {
         { value: 11, label: 'Noyabr' },
         { value: 12, label: 'Dekabr' }
     ];
-
-    // UI State
-    filtersExpanded = false;
 
     // Table configuration
     tableColumns: TableColumn[] = [
@@ -132,8 +129,6 @@ export class ExamsListComponent implements OnInit, OnDestroy {
     readonly Calendar = Calendar;
     readonly Edit = Edit;
     readonly Trash2 = Trash2;
-    readonly ChevronDown = ChevronDown;
-    readonly ChevronUp = ChevronUp;
     readonly BookOpen = BookOpen;
 
     constructor(
@@ -143,8 +138,7 @@ export class ExamsListComponent implements OnInit, OnDestroy {
         private toastService: ToastService,
         private examTypeService: ExamTypeService,
         private router: Router,
-        private route: ActivatedRoute,
-        private filterMemory: FilterMemoryService
+        private route: ActivatedRoute
     ) {}
 
     ngOnInit(): void {
@@ -154,7 +148,6 @@ export class ExamsListComponent implements OnInit, OnDestroy {
         });
         this.setupActionButtons();
         this.generateYearOptions();
-        this.setupSearchDebounce();
 
         // Filters live in the URL (syncStateToUrl) and FilterMemoryService puts the last ones back
         // when the page is opened without them: read the snapshot once, before the first load.
@@ -188,12 +181,7 @@ export class ExamsListComponent implements OnInit, OnDestroy {
         if (queryParams['sortDirection'] === 'asc' || queryParams['sortDirection'] === 'desc') {
             this.sortDirection = queryParams['sortDirection'];
         }
-        // Remembered filters are shown, not just applied: open the collapsed panel.
-        if (this.filterMemory.takeRestored()) {
-            this.filtersExpanded = true;
-        }
 
-        // Direct load (not through searchSubject): the debounce callback resets pageIndex.
         this.loadExams();
     }
 
@@ -216,23 +204,6 @@ export class ExamsListComponent implements OnInit, OnDestroy {
             queryParamsHandling: 'merge',
             replaceUrl: true,
         });
-    }
-
-    private setupSearchDebounce(): void {
-        this.searchSubject.pipe(
-            debounceTime(300),
-            distinctUntilChanged()
-        ).subscribe(searchTerm => {
-            this.searchString = searchTerm;
-            this.pageIndex = 0;
-            this.loadExams();
-            this.syncStateToUrl();
-        });
-    }
-
-    ngOnDestroy(): void {
-        this.destroy$.next();
-        this.destroy$.complete();
     }
 
     private setupActionButtons(): void {
@@ -261,7 +232,7 @@ export class ExamsListComponent implements OnInit, OnDestroy {
         const currentYear = new Date().getFullYear();
         this.availableYears = [];
         for (let year = currentYear - 5; year <= currentYear + 1; year++) {
-            this.availableYears.push(year);
+            this.availableYears.push({ value: year, label: String(year) });
         }
     }
 
@@ -277,43 +248,28 @@ export class ExamsListComponent implements OnInit, OnDestroy {
         return this.authService.canDeleteExams();
     }
 
-    toggleFilters(): void {
-        this.filtersExpanded = !this.filtersExpanded;
+    get examTypeOptions(): SelectOption[] {
+        return this.examTypes.map(t => ({ value: t.id, label: t.nameAz }));
     }
 
-    getMonthName(monthValue: number | null): string {
-        if (!monthValue) return '';
-        const month = this.availableMonths.find(m => m.value === monthValue);
-        return month ? month.label : '';
+    get activeFilterCount(): number {
+        return [this.selectedExamTypeId, this.selectedYear, this.selectedMonth].filter(Boolean).length;
     }
 
-    examTypeName(id: number | null): string {
-        return this.examTypes.find(t => t.id === id)?.nameAz ?? '';
+    clearFilters(): void {
+        this.selectedExamTypeId = null;
+        this.selectedYear = null;
+        this.selectedMonth = null;
+        this.searchString = '';
+        this.onFilterChange();
     }
 
-    onFilterChange(filterData: any): void {
-        // Handle search filter
-        if (filterData.search !== undefined) {
-            // Emit to subject instead of directly loading
-            this.searchSubject.next(filterData.search || '');
-            return; // Don't call loadExams, let the debounce handle it
-        }
+    onSearchChange(search: string): void {
+        this.searchString = search;
+        this.onFilterChange();
+    }
 
-        // Handle year filter
-        if (filterData.year !== undefined) {
-            this.selectedYear = filterData.year || null;
-        }
-
-        // Handle month filter
-        if (filterData.month !== undefined) {
-            this.selectedMonth = filterData.month || null;
-        }
-
-        if (filterData.examTypeId !== undefined) {
-            this.selectedExamTypeId = filterData.examTypeId ? Number(filterData.examTypeId) : null;
-        }
-
-        // Reset pagination and reload data
+    onFilterChange(): void {
         this.pageIndex = 0;
         this.loadExams();
         this.syncStateToUrl();
@@ -374,7 +330,8 @@ export class ExamsListComponent implements OnInit, OnDestroy {
         }
 
         this.isLoading = true;
-        this.examService.getExams(params).subscribe({
+        this.loadSubscription?.unsubscribe(); // a slower earlier search must not overwrite this one
+        this.loadSubscription = this.examService.getExams(params).subscribe({
             next: (response: ExamResponse) => {
                 this.exams = response.data;
                 this.totalCount = response.totalCount;

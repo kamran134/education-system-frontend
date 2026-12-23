@@ -19,15 +19,6 @@
         </app-button>
       }
       <app-button
-        variant="outline"
-        (clicked)="toggleFilters()">
-        <div class="flex items-center space-x-2">
-          <lucide-icon [img]="Filter" class="w-4 h-4"></lucide-icon>
-          <span>Filtrlər</span>
-        </div>
-      </app-button>
-
-      <app-button
         variant="primary"
         (clicked)="exportToExcel()">
         <div class="flex items-center space-x-2">
@@ -38,108 +29,83 @@
     </div>
   </div>
 
-  <!-- Filters Panel -->
-  @if (showFilters) {
-    <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-      <div class="flex items-center justify-between mb-4">
-        <h3 class="text-lg font-semibold text-gray-900">Filtrlər</h3>
-        <button
-          (click)="clearFilters()"
-          class="text-sm text-red-600 hover:text-red-800 flex items-center gap-1">
-          <lucide-icon [img]="X" class="w-4 h-4"></lucide-icon>
-          Filtrlərı təmizlə
-        </button>
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <!-- Exam type filter (правки заказчика 20.09.2026) -->
-        <app-select
-          label="İmtahan növü"
-          [options]="examTypeOptions"
-          [(ngModel)]="selectedExamTypeId"
-          (ngModelChange)="onExamTypeChange($event)"
-          placeholder="İmtahan növünü seçin">
-        </app-select>
-        <!-- Search by name -->
-        <app-input
-          label="Ad və soyada görə axtarış"
-          placeholder="Ad və ya soyadı daxil edin"
-          [(ngModel)]="searchText"
-          (ngModelChange)="onSearch()">
-        </app-input>
-        <!-- Student code -->
-        <app-input
-          label="Şagirdin iş nömrəsi"
-          placeholder="Şagirdin iş nömrəsini daxil edin"
-          type="number"
-          [(ngModel)]="studentCode"
-          (ngModelChange)="onStudentCodeChange()">
-        </app-input>
-        <!-- Exams filter -->
-        <app-select
-          label="İmtahanlar"
-          [options]="examOptions"
-          [multiple]="true"
-          [(ngModel)]="selectedExamIds"
-          (ngModelChange)="onExamChange($event)"
-          placeholder="İmtahanları seçin">
-        </app-select>
-        <!-- Grade filter -->
-        <app-select
-          label="Siniflər"
-          [options]="gradeOptions"
-          [multiple]="true"
-          [(ngModel)]="selectedGrades"
-          (ngModelChange)="onGradeChange($event)"
-          placeholder="Sinifləri seçin">
-        </app-select>
-        <!-- Level filter -->
-        <app-select
-          label="Pillə"
-          [options]="levelOptions"
-          [multiple]="true"
-          [(ngModel)]="selectedLevels"
-          (ngModelChange)="onLevelChange($event)"
-          placeholder="Pillələri seçin">
-        </app-select>
-        <!-- District filter -->
-        @if (!hideDistrictFilter) {
-          <app-select
-            label="Təhsil sektorları"
-            [options]="districtOptions"
-            [multiple]="true"
-            [(ngModel)]="selectedDistrictIds"
-            (ngModelChange)="onDistrictChange($event)"
-            placeholder="Təhsil sektorlarını seçin">
-          </app-select>
-        }
-        <!-- School filter -->
-        @if (!hideSchoolFilter) {
-          <app-select
-            label="Məktəblər"
-            [options]="schoolOptions"
-            [multiple]="true"
-            [disabled]="selectedDistrictIds.length === 0"
-            [(ngModel)]="selectedSchoolIds"
-            (ngModelChange)="onSchoolChange($event)"
-            placeholder="Məktəbləri seçin">
-          </app-select>
-        }
-        <!-- Teacher filter. Məktəb filtri gizlədilib (schoolDirector) — o zaman selectedSchoolIds
-             həmişə boşdur, ona görə "disabled" şərti yalnız məktəb filtri göründükdə tətbiq olunur. -->
-        @if (!hideTeacherFilter) {
-          <app-select
-            label="Layihə müəllimləri"
-            [options]="teacherOptions"
-            [multiple]="true"
-            [disabled]="!hideSchoolFilter && selectedSchoolIds.length === 0"
-            [(ngModel)]="selectedTeacherIds"
-            (ngModelChange)="onTeacherChange($event)"
-            placeholder="Layihə müəllimlərini seçin">
-          </app-select>
-        }
-      </div>
-    </div>
-  }
+  <app-filter-panel
+    class="block"
+    searchPlaceholder="Kod və ya ad, soyad üzrə axtarış"
+    [search]="searchString"
+    [activeCount]="activeFilterCount"
+    (searchChange)="onSearchChange($event)"
+    (cleared)="clearFilters()"
+    >
+    <app-select
+      label="İmtahan növü"
+      [(ngModel)]="selectedExamTypeId"
+      [options]="examTypeOptions"
+      (ngModelChange)="onExamTypeChange($event)">
+    </app-select>
+    <app-select
+      label="İmtahanlar"
+      placeholder="Hamısı"
+      [multiple]="true"
+      [searchable]="true"
+      [(ngModel)]="selectedExamIds"
+      [options]="examOptions"
+      (ngModelChange)="onExamChange($event)">
+    </app-select>
+    @if (!hideDistrictFilter) {
+      <app-select
+        label="Təhsil sektorları"
+        placeholder="Hamısı"
+        [multiple]="true"
+        [searchable]="true"
+        [(ngModel)]="selectedDistrictIds"
+        [options]="districtOptions"
+        (ngModelChange)="onDistrictChange($event)">
+      </app-select>
+    }
+    @if (!hideSchoolFilter) {
+      <app-select
+        label="Məktəblər"
+        [placeholder]="(selectedDistrictIds.length === 0) ? 'Əvvəl təhsil sektoru seçin' : 'Hamısı'"
+        [multiple]="true"
+        [searchable]="true"
+        [(ngModel)]="selectedSchoolIds"
+        [options]="schoolOptions"
+        [disabled]="selectedDistrictIds.length === 0"
+        (ngModelChange)="onSchoolChange($event)">
+      </app-select>
+    }
+    <!-- Məktəb filtri gizlədilib (schoolDirector) — o zaman selectedSchoolIds həmişə boşdur,
+         ona görə "disabled" şərti yalnız məktəb filtri göründükdə tətbiq olunur. -->
+    @if (!hideTeacherFilter) {
+      <app-select
+        label="Layihə müəllimləri"
+        [placeholder]="(!hideSchoolFilter && selectedSchoolIds.length === 0) ? 'Əvvəl məktəb seçin' : 'Hamısı'"
+        [multiple]="true"
+        [searchable]="true"
+        [(ngModel)]="selectedTeacherIds"
+        [options]="teacherOptions"
+        [disabled]="!hideSchoolFilter && selectedSchoolIds.length === 0"
+        (ngModelChange)="onTeacherChange($event)">
+      </app-select>
+    }
+    <app-select
+      label="Siniflər"
+      placeholder="Hamısı"
+      [multiple]="true"
+      [(ngModel)]="selectedGrades"
+      [options]="gradeOptions"
+      (ngModelChange)="onGradeChange($event)">
+    </app-select>
+    <app-select
+      label="Pillə"
+      placeholder="Hamısı"
+      [multiple]="true"
+      [(ngModel)]="selectedLevels"
+      [options]="levelOptions"
+      (ngModelChange)="onLevelChange($event)">
+    </app-select>
+  </app-filter-panel>
 
   <!-- Cell templates for columns that need more than plain text -->
   <ng-template #totalScoreCell let-score>

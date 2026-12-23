@@ -49,8 +49,8 @@ export class StatsService {
         if (params.grades && params.grades.length > 0) {
             url = `${url}&grades=${params.grades}`;
         }
-        if (params.code) {
-            url = `${url}&code=${params.code}`;
+        if (params.search) {
+            url = `${url}&search=${encodeURIComponent(params.search)}`;
         }
         if (params.sortColumn && params.sortDirection) {
             url = `${url}&sortColumn=${params.sortColumn}&sortDirection=${params.sortDirection}`;
@@ -83,8 +83,8 @@ export class StatsService {
         if (params.levels && params.levels.length > 0) {
             url = `${url}&levels=${params.levels}`;
         }
-        if (params.code) {
-            url = `${url}&code=${params.code}`;
+        if (params.search) {
+            url = `${url}&search=${encodeURIComponent(params.search)}`;
         }
         if (params.sortColumn && params.sortDirection) {
             url = `${url}&sortColumn=${params.sortColumn}&sortDirection=${params.sortDirection}`;
@@ -117,8 +117,8 @@ export class StatsService {
         if (params.levels && params.levels.length > 0) {
             url = `${url}&levels=${params.levels}`;
         }
-        if (params.code) {
-            url = `${url}&code=${params.code}`;
+        if (params.search) {
+            url = `${url}&search=${encodeURIComponent(params.search)}`;
         }
         if (params.sortColumn && params.sortDirection) {
             url = `${url}&sortColumn=${params.sortColumn}&sortDirection=${params.sortDirection}`;
@@ -151,8 +151,8 @@ export class StatsService {
         if (params.levels && params.levels.length > 0) {
             url = `${url}&levels=${params.levels}`;
         }
-        if (params.code) {
-            url = `${url}&code=${params.code}`;
+        if (params.search) {
+            url = `${url}&search=${encodeURIComponent(params.search)}`;
         }
         if (params.sortColumn && params.sortDirection) {
             url = `${url}&sortColumn=${params.sortColumn}&sortDirection=${params.sortDirection}`;
@@ -168,6 +168,9 @@ export class StatsService {
         let url: string = `${this.configService.getApiUrl()}/stats/teachers`;
         const queryParams = [];
 
+        if (params.search) {
+            queryParams.push(`search=${encodeURIComponent(params.search)}`);
+        }
         if (params.regionIds && params.regionIds.length > 0) {
             queryParams.push(`regionIds=${params.regionIds}`);
         }
@@ -211,6 +214,9 @@ export class StatsService {
         let url: string = `${this.configService.getApiUrl()}/stats/schools`;
         const queryParams = [];
 
+        if (params.search) {
+            queryParams.push(`search=${encodeURIComponent(params.search)}`);
+        }
         if (params.regionIds && params.regionIds.length > 0) {
             queryParams.push(`regionIds=${params.regionIds}`);
         }
@@ -251,6 +257,9 @@ export class StatsService {
         let url: string = `${this.configService.getApiUrl()}/stats/districts`;
         const queryParams = [];
 
+        if (params.search) {
+            queryParams.push(`search=${encodeURIComponent(params.search)}`);
+        }
         if (params.regionIds && params.regionIds.length > 0) {
             queryParams.push(`regionIds=${params.regionIds}`);
         }
@@ -288,6 +297,9 @@ export class StatsService {
         let url: string = `${this.configService.getApiUrl()}/stats/regions`;
         const queryParams = [];
 
+        if (params.search) {
+            queryParams.push(`search=${encodeURIComponent(params.search)}`);
+        }
         if (params.sortColumn && params.sortDirection) {
             queryParams.push(`sortColumn=${params.sortColumn}&sortDirection=${params.sortDirection}`);
         }

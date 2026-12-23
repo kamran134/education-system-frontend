@@ -6,7 +6,6 @@ import { Dialog } from '@angular/cdk/dialog';
 import { ToastService } from '../../../../shared/components/ui/toast/toast.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ExcelService } from '../../../../core/services/excel.service';
-import { FilterMemoryService } from '../../../../core/services/filter-memory.service';
 import { Router, ActivatedRoute } from '@angular/router';
 
 import { FormsModule } from '@angular/forms';
@@ -16,6 +15,7 @@ import { ButtonComponent } from '../../../../shared/components/ui/button/button.
 import { Subject, takeUntil } from 'rxjs';
 import { DataTableComponent, TableColumn, TableAction, PaginationEvent } from '../../../../shared/components/ui/data-table/data-table.component';
 import { TABLE_PAGE_SIZE_DEFAULT, TABLE_PAGE_SIZE_OPTIONS } from '../../../../shared/components/ui/data-table/table-defaults';
+import { FilterPanelComponent } from '../../../../shared/components/ui/filter-panel/filter-panel.component';
 import { FullscreenPanelComponent } from '../../../../shared/components/ui/fullscreen-panel/fullscreen-panel.component';
 import { SelectComponent, SelectOption } from '../../../../shared/components/ui/form-controls/select/select.component';
 import { FilterParams } from '../../../../core/models/filterParams.model';
@@ -29,7 +29,7 @@ import { ResponseHandlerUtil } from '../../../../core/utils/response-handler.uti
 
 @Component({
     selector: 'app-users',
-    imports: [FormsModule, LucideAngularModule, ButtonComponent, DataTableComponent, FullscreenPanelComponent, SelectComponent],
+    imports: [FormsModule, LucideAngularModule, ButtonComponent, DataTableComponent, FullscreenPanelComponent, FilterPanelComponent, SelectComponent],
     templateUrl: './users.component.html',
     styleUrl: './users.component.scss'
 })
@@ -110,8 +110,7 @@ export class UsersComponent implements OnInit, OnDestroy {
         private authService: AuthService,
         private router: Router,
         private excelService: ExcelService,
-        private route: ActivatedRoute,
-        private filterMemory: FilterMemoryService
+        private route: ActivatedRoute
     ) {}
 
     ngOnInit(): void {
@@ -297,6 +296,17 @@ export class UsersComponent implements OnInit, OnDestroy {
         return this.selectedRole === role
             ? 'border-indigo-600 text-indigo-600'
             : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300';
+    }
+
+    get activeFilterCount(): number {
+        return [this.selectedDistrictIds, this.selectedSchoolIds, this.selectedTeacherIds].filter(ids => ids.length > 0).length;
+    }
+
+    clearFilters(): void {
+        this.resetHierarchyFilters();
+        this.pageIndex = 0;
+        this.loadUsers();
+        this.syncStateToUrl();
     }
 
     private resetHierarchyFilters(): void {

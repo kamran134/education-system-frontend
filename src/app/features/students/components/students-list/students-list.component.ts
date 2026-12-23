@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { ToastService } from '../../../../shared/components/ui/toast/toast.service';
 import { Dialog } from '@angular/cdk/dialog';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 
 // Core models and services
 import { Student } from '../../../../core/models/student.model';
@@ -21,15 +21,14 @@ import { TeacherService } from '../../../teachers/services/teacher.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ResponseHandlerUtil } from '../../../../core/utils/response-handler.util';
 import { IdUtil } from '../../../../core/utils/id.util';
-import { connectSearchDebounce } from '../../../../core/utils/debounce.util';
-import { FilterMemoryService } from '../../../../core/services/filter-memory.service';
 
 // UI Components
-import { LucideAngularModule, Plus, RefreshCw, Edit, Trash2, Upload, Settings, ChevronDown, ChevronUp, ArrowLeft, Trash, Download } from 'lucide-angular';
+import { LucideAngularModule, Plus, RefreshCw, Edit, Trash2, Upload, Settings, ArrowLeft, Trash, Download } from 'lucide-angular';
 import { ListLayoutComponent, ActionButton, BackButton } from '../../../../shared/components/ui/list-layout/list-layout.component';
 import { DataTableComponent, TableColumn, TableAction, PaginationEvent } from '../../../../shared/components/ui/data-table/data-table.component';
 import { TABLE_PAGE_SIZE_DEFAULT, TABLE_EXPORT_PAGE_SIZE } from '../../../../shared/components/ui/data-table/table-defaults';
 import { ExcelService } from '../../../../core/services/excel.service';
+import { FilterPanelComponent } from '../../../../shared/components/ui/filter-panel/filter-panel.component';
 import { FullscreenPanelComponent } from '../../../../shared/components/ui/fullscreen-panel/fullscreen-panel.component';
 
 // Dialogs
@@ -47,6 +46,7 @@ import { BulkAvatarUploadModalComponent } from '../../../../shared/components/mo
     ListLayoutComponent,
     DataTableComponent,
     FullscreenPanelComponent,
+    FilterPanelComponent,
     SelectComponent,
     BulkAvatarUploadModalComponent
 ],
@@ -84,10 +84,8 @@ export class StudentsListComponent implements OnInit, OnDestroy {
     checkedDefective: boolean = false;
     teacherId: string | null = null;
 
-    // Search debounce
-    private searchSubject = new Subject<string>();
     private destroy$ = new Subject<void>();
-    private isSearching = false;
+    private loadSubscription?: Subscription;
 
     // Filter options
     gradesOptions: number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
@@ -97,7 +95,6 @@ export class StudentsListComponent implements OnInit, OnDestroy {
     gradeOptions: SelectOption[] = [];
 
     // UI State
-    filtersExpanded = false;
     isBulkUploadModalOpen = false;
 
     // Table configuration
@@ -131,8 +128,6 @@ export class StudentsListComponent implements OnInit, OnDestroy {
     readonly Settings = Settings;
     readonly Edit = Edit;
     readonly Trash2 = Trash2;
-    readonly ChevronDown = ChevronDown;
-    readonly ChevronUp = ChevronUp;
     readonly ArrowLeft = ArrowLeft;
     readonly Trash = Trash;
     readonly Download = Download;
@@ -149,13 +144,11 @@ export class StudentsListComponent implements OnInit, OnDestroy {
         private toastService: ToastService,
         private router: Router,
         private route: ActivatedRoute,
-        private excelService: ExcelService,
-        private filterMemory: FilterMemoryService
+        private excelService: ExcelService
     ) {}
 
     ngOnInit(): void {
         this.setupGradeOptions();
-        this.setupSearchDebounce();
 
         // Check if we're viewing students for a specific teacher
         this.route.params.pipe(takeUntil(this.destroy$)).subscribe(params => {
@@ -201,10 +194,6 @@ export class StudentsListComponent implements OnInit, OnDestroy {
         }
         if (queryParams['sortDirection'] === 'asc' || queryParams['sortDirection'] === 'desc') {
             this.sortDirection = queryParams['sortDirection'];
-        }
-        // Remembered filters are shown, not just applied: open the collapsed panel.
-        if (this.filterMemory.takeRestored()) {
-            this.filtersExpanded = true;
         }
 
         // Load districts first, then cascade load schools and teachers if needed
@@ -311,15 +300,6 @@ export class StudentsListComponent implements OnInit, OnDestroy {
         }));
     }
 
-    private setupSearchDebounce(): void {
-        connectSearchDebounce(this.searchSubject, searchTerm => {
-            this.searchString = searchTerm;
-            this.pageIndex = 0;
-            this.loadStudents();
-            this.syncStateToUrl();
-        }, this.destroy$);
-    }
-
     ngOnDestroy(): void {
         this.destroy$.next();
         this.destroy$.complete();
@@ -329,8 +309,27 @@ export class StudentsListComponent implements OnInit, OnDestroy {
         return this.authService.isAdminOrSuperAdmin();
     }
 
-    toggleFilters(): void {
-        this.filtersExpanded = !this.filtersExpanded;
+    /** Filters that differ from the default; the teacher fixed by the route is not one of them. */
+    get activeFilterCount(): number {
+        return [
+            !this.teacherId && this.selectedDistrictIds.length > 0,
+            !this.teacherId && this.selectedSchoolIds.length > 0,
+            !this.teacherId && this.selectedTeacherIds.length > 0,
+            this.selectedGrades.length > 0,
+            this.checkedDefective,
+        ].filter(Boolean).length;
+    }
+
+    clearFilters(): void {
+        this.selectedDistrictIds = [];
+        this.selectedSchoolIds = [];
+        this.selectedTeacherIds = this.teacherId ? [this.teacherId] : [];
+        this.schools = [];
+        this.schoolOptions = [];
+        this.teachers = [];
+        this.teacherOptions = [];
+        this.checkedDefective = false;
+        this.onFilterChange({ grades: [], search: '' });
     }
 
     onFilterChange(filterData: any): void {
@@ -360,9 +359,7 @@ export class StudentsListComponent implements OnInit, OnDestroy {
         }
 
         if (filterData.search !== undefined) {
-            // Emit to subject instead of directly loading
-            this.searchSubject.next(filterData.search || '');
-            return; // Don't call loadStudents, let the debounce handle it
+            this.searchString = filterData.search || '';
         }
 
         if (filterData.defective !== undefined) {
@@ -489,7 +486,9 @@ export class StudentsListComponent implements OnInit, OnDestroy {
         };
 
         this.isLoading = true;
-        this.studentService.getStudents(params).subscribe({
+        this.hasError = false;
+        this.loadSubscription?.unsubscribe(); // a slower earlier search must not overwrite this one
+        this.loadSubscription = this.studentService.getStudents(params).subscribe({
             next: (response: any) => {
                 const paginatedData = ResponseHandlerUtil.extractPaginatedData<Student>(response);
                 this.students = paginatedData.data;

@@ -24,9 +24,9 @@
 
     <!-- Filters Section -->
     @if (hasFilters) {
-      <app-card class="mb-6" padding="md">
+      <div class="mb-6">
         <ng-content select="[slot=filters]"></ng-content>
-      </app-card>
+      </div>
     }
 
     <!-- Loading State -->

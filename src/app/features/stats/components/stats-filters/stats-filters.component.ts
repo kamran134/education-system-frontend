@@ -1,4 +1,4 @@
-import { Component, DestroyRef, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChanges, inject } from '@angular/core';
+import { Component, DestroyRef, EventEmitter, Input, OnChanges, Output, SimpleChanges, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { District } from '../../../../core/models/district.model';
@@ -6,16 +6,13 @@ import { Region } from '../../../../core/models/region.model';
 import { School } from '../../../../core/models/school.model';
 import { Teacher } from '../../../../core/models/teacher.model';
 import { ExamType } from '../../../../core/models/examType.model';
-import { MonthNamePipe } from '../../../../shared/pipes/month-name.pipe';
 import { getCurrentAcademicYear, academicYearLabel, FIRST_TRACKED_ACADEMIC_YEAR, FIRST_TRACKED_CALENDAR_YEAR } from '../../../../core/utils/academic-year.util';
 
 import { RouterModule } from '@angular/router';
-import { debounceTime, distinctUntilChanged, Subject, switchMap } from 'rxjs';
 
 // UI Components
-import { LucideAngularModule, Search, Filter, ChevronDown, ChevronUp } from 'lucide-angular';
+import { FilterPanelComponent } from '../../../../shared/components/ui/filter-panel/filter-panel.component';
 import { SelectComponent } from '../../../../shared/components/ui/form-controls/select/select.component';
-import { InputComponent } from '../../../../shared/components/ui/form-controls/input/input.component';
 
 // IMTAHAN_NOVLERI_TASK.md §6 — набор «Pillə» по умолчанию (базовый тип, /stats). Вынесено на
 // уровень модуля, чтобы StatsComponent мог переиспользовать его как fallback для
@@ -37,18 +34,11 @@ export const DEFAULT_LEVEL_OPTIONS: { label: string; value: string }[] = [
     ReactiveFormsModule,
     RouterModule,
     FormsModule,
-    LucideAngularModule,
-    SelectComponent,
-    InputComponent
+    FilterPanelComponent,
+    SelectComponent
 ]
 })
-export class StatsFiltersComponent implements OnInit, OnChanges {
-    // Icons
-    readonly Search = Search;
-    readonly Filter = Filter;
-    readonly ChevronDown = ChevronDown;
-    readonly ChevronUp = ChevronUp;
-
+export class StatsFiltersComponent implements OnChanges {
     @Input() selectedTab: string = 'developingStudents';
     @Input() regions: Region[] = [];
     @Input() districts: District[] = [];
@@ -61,7 +51,7 @@ export class StatsFiltersComponent implements OnInit, OnChanges {
     @Input() selectedTeacherIds: string[] = [];
     @Input() selectedGrades: number[] = [];
     @Input() selectedLevels: string[] = [];
-    @Input() selectedMonth: string = new Date().getFullYear() + '-0';
+    @Input() selectedMonth: string = '';
     /** Год приходит извне (восстановление фильтра из query-параметров при возврате с карточки
      *  ученика) — контрол синхронизируется без emitEvent, иначе родитель получил бы обратно
      *  своё же значение и перезагрузил таблицу вторым запросом. */
@@ -98,19 +88,19 @@ export class StatsFiltersComponent implements OnInit, OnChanges {
     @Output() searchStringChanged = new EventEmitter<string>();
     @Output() academicYearUpdated = new EventEmitter<number>();
 
-    searchString: string = '';
-    private searchTerms = new Subject<string>();
-    filtersExpanded: boolean = true;
+    @Output() cleared = new EventEmitter<void>();
+
+    @Input() searchString: string = '';
+    @Input() activeFilterCount: number = 0;
 
     // Контролы для месяца и года
-    monthControl = new FormControl(Number(this.selectedMonth.substring(5))); // 0-11
+    monthControl = new FormControl(new Date().getMonth() + 1); // 1-12
     yearControl = new FormControl(new Date().getFullYear());
 
     academicYearControl = new FormControl(Math.max(getCurrentAcademicYear(), FIRST_TRACKED_ACADEMIC_YEAR));
     academicYears: { value: number; label: string }[] = [];
 
     months = [
-        { value: 0, name: 'Seçin' }, // Добавляем опцию "Выберите"
         { value: 1, name: 'Yanvar' },
         { value: 2, name: 'Fevral' },
         { value: 3, name: 'Mart' },
@@ -191,7 +181,6 @@ export class StatsFiltersComponent implements OnInit, OnChanges {
     private destroyRef = inject(DestroyRef);
 
     constructor() {
-        this.setupSearch();
         this.setupMonthYearChange();
         this.setupYears();
         this.setupAcademicYears();
@@ -199,14 +188,13 @@ export class StatsFiltersComponent implements OnInit, OnChanges {
         this.setupExamTypeChange();
     }
 
-    ngOnInit() {
-        // Component initialized
-    }
-
     ngOnChanges(changes: SimpleChanges) {
-        // Trigger change detection when input data changes
-        if (changes['regions'] || changes['districts'] || changes['schools'] || changes['teachers']) {
-            // Data has been updated, component will re-render
+        if (changes['selectedMonth']) {
+            const [year, month] = (this.selectedMonth || '').split('-').map(Number);
+            if (year && month) {
+                this.monthControl.setValue(month, { emitEvent: false });
+                this.yearControl.setValue(year, { emitEvent: false });
+            }
         }
         if (changes['selectedAcademicYear'] && this.selectedAcademicYear != null
             && this.selectedAcademicYear !== this.academicYearControl.value) {
@@ -287,8 +275,6 @@ export class StatsFiltersComponent implements OnInit, OnChanges {
         // Эмитим YYYY-MM при изменении месяца или года
         this.monthControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.emitMonthYear());
         this.yearControl.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.emitMonthYear());
-        // Эмитим начальное значение
-        this.emitMonthYear();
     }
 
     emitMonthYear() {
@@ -345,39 +331,10 @@ export class StatsFiltersComponent implements OnInit, OnChanges {
         this.levelChanged.emit(this.selectedLevels);
     }
 
-    toggleFilters(): void {
-        this.filtersExpanded = !this.filtersExpanded;
-    }
-
-    onSearchChange(): void {
-        console.log(this.searchString);
-        this.searchTerms.next(this.searchString);
-    }
-
-    setupSearch(): void {
-        this.searchTerms.pipe(
-            debounceTime(300), // Задержка 300 мс
-            distinctUntilChanged(), // Игнорировать повторяющиеся значения
-            takeUntilDestroyed(this.destroyRef),
-            switchMap((term: string) => {
-                if (term.trim().length >= 3) {
-                    this.searchStringChanged.emit(term);
-                }
-                else {
-                    this.searchStringChanged.emit('');
-                }
-                return term;
-            })
-        ).subscribe({
-            next: () => {
-                console.log('Success');
-            },
-            error: (error) => {
-                console.error('Error in search:', error);
-            },
-            complete: () => {
-                console.log('Search completed');
-            }
-        });
+    get searchPlaceholder(): string {
+        if (this.hideSearchFilter) return '';
+        return ['allSchools', 'allDistricts', 'allRegions'].includes(this.selectedTab)
+            ? 'Kod və ya ad üzrə axtarış'
+            : 'Kod və ya ad, soyad üzrə axtarış';
     }
 }

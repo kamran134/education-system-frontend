@@ -1,22 +1,5 @@
 import { Observable, Subject } from 'rxjs';
-import { debounceTime, distinctUntilChanged, takeUntil } from 'rxjs/operators';
-
-/**
- * Subscribes to a Subject with debounce + distinctUntilChanged.
- * Use for search/filter inputs where repeated identical values should be ignored.
- */
-export function connectSearchDebounce(
-    source$: Subject<string>,
-    handler: (value: string) => void,
-    destroy$: Observable<void>,
-    ms = 300
-): void {
-    source$.pipe(
-        debounceTime(ms),
-        distinctUntilChanged(),
-        takeUntil(destroy$)
-    ).subscribe(handler);
-}
+import { debounceTime, takeUntil } from 'rxjs/operators';
 
 /**
  * Subscribes to a Subject with debounce only (no distinctUntilChanged).

@@ -15,13 +15,10 @@ import { BookletService } from '../../../exams/services/booklet.service';
 import { ExamService } from '../../../exams/services/exam.service';
 import { DistrictService } from '../../../districts/services/district.service';
 import { AuthService } from '../../../../core/services/auth.service';
-import { FilterMemoryService } from '../../../../core/services/filter-memory.service';
 
 import {
     LucideAngularModule,
     RefreshCw,
-    ChevronDown,
-    ChevronUp,
     ExternalLink,
     BookOpen,
     Edit,
@@ -38,6 +35,8 @@ import {
     PaginationEvent
 } from '../../../../shared/components/ui/data-table/data-table.component';
 import { TABLE_PAGE_SIZE_DEFAULT } from '../../../../shared/components/ui/data-table/table-defaults';
+import { FilterPanelComponent } from '../../../../shared/components/ui/filter-panel/filter-panel.component';
+import { SelectComponent, SelectOption } from '../../../../shared/components/ui/form-controls/select/select.component';
 import { FullscreenPanelComponent } from '../../../../shared/components/ui/fullscreen-panel/fullscreen-panel.component';
 import { ConfirmDialogComponent } from '../../../../shared/components/dialogs/confirm-dialog/confirm-dialog.component';
 import { BookletEditDialogComponent, BookletEditDialogResult } from '../booklet-edit-dialog/booklet-edit-dialog.component';
@@ -49,7 +48,9 @@ import { BookletEditDialogComponent, BookletEditDialogResult } from '../booklet-
     LucideAngularModule,
     ListLayoutComponent,
     DataTableComponent,
-    FullscreenPanelComponent
+    FullscreenPanelComponent,
+    FilterPanelComponent,
+    SelectComponent
 ],
     templateUrl: './booklets-list.component.html',
     styleUrls: ['./booklets-list.component.scss']
@@ -79,13 +80,8 @@ export class BookletsListComponent implements OnInit, OnDestroy {
     selectedExamId: string | number | null = null;
     selectedDistrictId: string | number | null = null;
 
-    // UI State
-    filtersExpanded = true;
-
     // Icons
     readonly RefreshCw = RefreshCw;
-    readonly ChevronDown = ChevronDown;
-    readonly ChevronUp = ChevronUp;
     readonly ExternalLink = ExternalLink;
     readonly BookOpen = BookOpen;
     readonly Edit = Edit;
@@ -140,8 +136,7 @@ export class BookletsListComponent implements OnInit, OnDestroy {
         private dialog: Dialog,
         private toastService: ToastService,
         private router: Router,
-        private route: ActivatedRoute,
-        private filterMemory: FilterMemoryService
+        private route: ActivatedRoute
     ) {}
 
     ngOnInit(): void {
@@ -168,9 +163,6 @@ export class BookletsListComponent implements OnInit, OnDestroy {
         if (queryParams['sortDirection'] === 'asc' || queryParams['sortDirection'] === 'desc') {
             this.sortDirection = queryParams['sortDirection'];
         }
-        // The filter panel is expanded by default, so there is nothing to open for restored filters;
-        // consume the flag anyway so it does not leak to the next page.
-        this.filterMemory.takeRestored();
 
         this.loadExamsForFilter();
         this.loadDistrictsForFilter();
@@ -288,8 +280,27 @@ export class BookletsListComponent implements OnInit, OnDestroy {
         return '—';
     }
 
-    toggleFilters(): void {
-        this.filtersExpanded = !this.filtersExpanded;
+    get examOptions(): SelectOption[] {
+        return this.exams.map(e => ({ value: e.id, label: e.name }));
+    }
+
+    get districtOptions(): SelectOption[] {
+        return this.districts.map(d => ({ value: d.id, label: d.name }));
+    }
+
+    /** The latest exam is the default choice, so it does not count as a filter. */
+    get activeFilterCount(): number {
+        const defaultExamId = this.exams[0]?.id;
+        const examChanged = this.exams.length > 0 && String(this.selectedExamId) !== String(defaultExamId);
+        return (examChanged ? 1 : 0) + (this.selectedDistrictId ? 1 : 0);
+    }
+
+    clearFilters(): void {
+        this.selectedExamId = this.exams[0]?.id ?? null;
+        this.selectedDistrictId = null;
+        this.pageIndex = 0;
+        this.loadBooklets();
+        this.syncStateToUrl();
     }
 
     onExamChange(): void {

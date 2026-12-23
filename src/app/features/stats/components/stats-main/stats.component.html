@@ -48,6 +48,9 @@
     (gradeChanged)="onGradeSelectChanged($event)"
     (levelChanged)="onLevelSelectChanged($event)"
     (searchStringChanged)="onSearchChange($event)"
+    [searchString]="searchString"
+    [activeFilterCount]="activeFilterCount"
+    (cleared)="clearFilters()"
     (academicYearUpdated)="onAcademicYearChanged($event)"
     (yearlyMonthUpdated)="onYearlyMonthChanged($event)"
   ></app-stats-filters>
@@ -59,7 +62,7 @@
     <app-tabs
       [tabs]="tabs"
       [selectedIndex]="selectedTabIndex"
-      (selectedIndexChange)="selectTab($event)"></app-tabs>
+      (selectedIndexChange)="onTabSelected($event)"></app-tabs>
 
     <!-- Tab Content -->
     <div class="p-6">

@@ -3,7 +3,7 @@ import { formatDate } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Subject, debounceTime, interval } from 'rxjs';
+import { Subscription, interval } from 'rxjs';
 import { LucideAngularModule, Activity, RefreshCw } from 'lucide-angular';
 import { DashboardService } from '../../services/dashboard.service';
 import {
@@ -18,9 +18,8 @@ import { ButtonComponent } from '../../../../shared/components/ui/button/button.
 import { DataTableComponent, PaginationEvent, TableColumn } from '../../../../shared/components/ui/data-table/data-table.component';
 import { FullscreenPanelComponent } from '../../../../shared/components/ui/fullscreen-panel/fullscreen-panel.component';
 import { SelectComponent, SelectOption } from '../../../../shared/components/ui/form-controls/select/select.component';
-import { InputComponent } from '../../../../shared/components/ui/form-controls/input/input.component';
+import { FilterPanelComponent } from '../../../../shared/components/ui/filter-panel/filter-panel.component';
 import { ToastService } from '../../../../shared/components/ui/toast/toast.service';
-import { FilterMemoryService } from '../../../../core/services/filter-memory.service';
 
 /** Cards/tables are refreshed this often while the page is open. */
 const AUTO_REFRESH_MS = 60_000;
@@ -31,7 +30,7 @@ const LOGIN_HISTORY_START_HINT = '30.09.2026';
 
 @Component({
     selector: 'app-login-stats',
-    imports: [FormsModule, LucideAngularModule, ButtonComponent, DataTableComponent, FullscreenPanelComponent, SelectComponent, InputComponent],
+    imports: [FormsModule, LucideAngularModule, ButtonComponent, DataTableComponent, FullscreenPanelComponent, SelectComponent, FilterPanelComponent],
     templateUrl: './login-stats.component.html',
 })
 export class LoginStatsComponent implements OnInit {
@@ -72,7 +71,7 @@ export class LoginStatsComponent implements OnInit {
 
     readonly roleOptions: SelectOption[] = Object.entries(USER_ROLE_LABELS).map(([value, label]) => ({ value, label }));
 
-    private search$ = new Subject<void>();
+    private usersSubscription?: Subscription;
 
     readonly userColumns: TableColumn[] = [
         { key: 'email', label: 'Email', field: 'email' },
@@ -112,14 +111,6 @@ export class LoginStatsComponent implements OnInit {
         this.loadStats();
         this.loadUsers();
 
-        this.search$
-            .pipe(debounceTime(400), takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => {
-                this.pageIndex = 0;
-                this.loadUsers();
-                this.syncStateToUrl();
-            });
-
         // Keep the cards/tables fresh while the page stays open; the user list is left alone so
         // paging/filtering isn't disturbed (Yenilə reloads it too).
         interval(AUTO_REFRESH_MS)
@@ -137,7 +128,7 @@ export class LoginStatsComponent implements OnInit {
                 status: this.status === 'never' ? undefined : this.status,
                 role: this.selectedRole || undefined,
                 districtId: this.selectedDistrictId || undefined,
-                search: this.search.trim() || undefined,
+                search: this.search || undefined,
                 pageIndex: this.pageIndex || undefined,
                 pageSize: this.pageSize === 50 ? undefined : this.pageSize,
             },
@@ -169,11 +160,12 @@ export class LoginStatsComponent implements OnInit {
 
     loadUsers(): void {
         this.usersLoading = true;
-        this.dashboardService.getActivityUsers({
+        this.usersSubscription?.unsubscribe(); // a slower earlier search must not overwrite this one
+        this.usersSubscription = this.dashboardService.getActivityUsers({
             status: this.status,
             role: this.selectedRole || undefined,
             districtId: this.selectedDistrictId || undefined,
-            search: this.search.trim() || undefined,
+            search: this.search || undefined,
             page: this.pageIndex + 1,
             size: this.pageSize,
         })
@@ -205,8 +197,19 @@ export class LoginStatsComponent implements OnInit {
         this.syncStateToUrl();
     }
 
-    onSearchChange(): void {
-        this.search$.next();
+    onSearchChange(search: string): void {
+        this.search = search;
+        this.onFilterChange();
+    }
+
+    get activeFilterCount(): number {
+        return (this.selectedRole ? 1 : 0) + (this.selectedDistrictId ? 1 : 0);
+    }
+
+    clearFilters(): void {
+        this.selectedRole = null;
+        this.selectedDistrictId = null;
+        this.onSearchChange('');
     }
 
     onPageChange(event: PaginationEvent): void {

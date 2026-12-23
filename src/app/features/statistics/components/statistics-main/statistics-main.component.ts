@@ -16,9 +16,10 @@ import { School } from '../../../../core/models/school.model';
 import { Teacher } from '../../../../core/models/teacher.model';
 import { ResponseHandlerUtil } from '../../../../core/utils/response-handler.util';
 import { SelectComponent } from '../../../../shared/components/ui/form-controls/select/select.component';
-import { LucideAngularModule, Filter, ChevronDown, ChevronUp, X, ArrowLeft } from 'lucide-angular';
+import { LucideAngularModule, ArrowLeft } from 'lucide-angular';
 import { AuthService } from '../../../../core/services/auth.service';
 import { NavigationHistoryService } from '../../../../core/services/navigation-history.service';
+import { FilterPanelComponent } from '../../../../shared/components/ui/filter-panel/filter-panel.component';
 import { FullscreenPanelComponent } from '../../../../shared/components/ui/fullscreen-panel/fullscreen-panel.component';
 import { ButtonComponent } from '../../../../shared/components/ui/button/button.component';
 import { academicYearLabel, academicYearPeriodLabel, FIRST_TRACKED_ACADEMIC_YEAR, getCurrentAcademicYear } from '../../../../core/utils/academic-year.util';
@@ -26,15 +27,11 @@ import { RatingYearService } from '../../../../core/services/rating-year.service
 
 @Component({
     selector: 'app-statistics-main',
-    imports: [CommonModule, FormsModule, SelectComponent, LucideAngularModule, FullscreenPanelComponent, ButtonComponent],
+    imports: [CommonModule, FormsModule, SelectComponent, FilterPanelComponent, LucideAngularModule, FullscreenPanelComponent, ButtonComponent],
     templateUrl: './statistics-main.component.html',
     styleUrl: './statistics-main.component.scss'
 })
 export class StatisticsMainComponent implements OnInit {
-    readonly Filter = Filter;
-    readonly ChevronDown = ChevronDown;
-    readonly ChevronUp = ChevronUp;
-    readonly X = X;
     readonly ArrowLeft = ArrowLeft;
 
     private statisticsService = inject(StatisticsService);
@@ -50,7 +47,6 @@ export class StatisticsMainComponent implements OnInit {
 
     statistics: StatisticsResponse | null = null;
     isLoading = false;
-    filtersExpanded = true;
     monthlyTableFullscreen = false;
 
     // İnkişaf statistikası
@@ -533,11 +529,6 @@ export class StatisticsMainComponent implements OnInit {
         this.loadStatistics();
     }
 
-    onMonthReset(): void {
-        this.selectedMonth = null;
-        this.loadStatistics();
-    }
-
     onYearChange(): void {
         this.loadStatistics();
         this.loadInkishafStatistics();
@@ -559,7 +550,7 @@ export class StatisticsMainComponent implements OnInit {
         this.selectedMonth = null;
         this.selectedYear = this.ratingYear ?? this.currentAcademicYear;
         this.selectedExamTypeId = this.baseExamTypeId ?? this.selectedExamTypeId;
-        this.inkishafMinParticipations = 2;
+        this.inkishafMinParticipations = this.isAdminUser ? 2 : 3;
         this.schools = [];
         this.teachers = [];
         if (this.selectedDistrictIds.length > 0) this.loadSchools();
@@ -568,7 +559,16 @@ export class StatisticsMainComponent implements OnInit {
         this.loadInkishafStatistics();
     }
 
-    toggleFilters(): void {
-        this.filtersExpanded = !this.filtersExpanded;
+    /** Filters that differ from the state onFilterReset() returns to; role-locked ones do not count. */
+    get activeFilterCount(): number {
+        return [
+            this.baseExamTypeId !== null && this.selectedExamTypeId !== this.baseExamTypeId,
+            this.selectedYear !== (this.ratingYear ?? this.currentAcademicYear),
+            this.selectedMonth !== null,
+            !this.lockDistrictFilter && this.selectedDistrictIds.length > 0,
+            !this.lockSchoolFilter && this.selectedSchoolIds.length > 0,
+            !this.lockTeacherFilter && this.selectedTeacherIds.length > 0,
+            this.selectedGrades.length > 0,
+        ].filter(Boolean).length;
     }
 }

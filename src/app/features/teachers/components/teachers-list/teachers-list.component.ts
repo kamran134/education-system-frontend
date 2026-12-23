@@ -6,6 +6,7 @@ import { TeacherService } from '../../services/teacher.service';
 
 import { FormsModule } from '@angular/forms';
 import { RouterModule, ActivatedRoute, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 import { ToastService } from '../../../../shared/components/ui/toast/toast.service';
 import { FilterParams } from '../../../../core/models/filterParams.model';
 import { DistrictService } from '../../../districts/services/district.service';
@@ -25,6 +26,7 @@ import { ListLayoutComponent, ActionButton, BackButton } from '../../../../share
 import { DataTableComponent, TableColumn, TableAction, PaginationEvent } from '../../../../shared/components/ui/data-table/data-table.component';
 import { TABLE_PAGE_SIZE_DEFAULT, TABLE_EXPORT_PAGE_SIZE } from '../../../../shared/components/ui/data-table/table-defaults';
 import { ExcelService } from '../../../../core/services/excel.service';
+import { FilterPanelComponent } from '../../../../shared/components/ui/filter-panel/filter-panel.component';
 import { FullscreenPanelComponent } from '../../../../shared/components/ui/fullscreen-panel/fullscreen-panel.component';
 import { SelectComponent, SelectOption } from '../../../../shared/components/ui/form-controls/select/select.component';
 import { FileUploadErrorsDialogComponent, FileUploadErrorsData } from '../../../../shared/components/file-upload-errors-dialog/file-upload-errors-dialog.component';
@@ -38,6 +40,7 @@ import { FileUploadErrorsDialogComponent, FileUploadErrorsData } from '../../../
     ListLayoutComponent,
     DataTableComponent,
     FullscreenPanelComponent,
+    FilterPanelComponent,
     SelectComponent
 ],
     templateUrl: './teachers-list.component.html',
@@ -63,6 +66,8 @@ export class TeachersListComponent implements OnInit {
     selectedSchoolIds: string[] = [];
     districtOptions: SelectOption[] = [];
     schoolOptions: SelectOption[] = [];
+    searchString = '';
+    private loadSubscription?: Subscription;
 
     /** Фильтр «скрытые / показываемые müəllim» — только для admin-подобных ролей
      *  (FIXES п.8 от 04.09.2026), чтобы вернуть ошибочно скрытого учителя обратно. */
@@ -180,6 +185,7 @@ export class TeachersListComponent implements OnInit {
         if (queryParams['visibility'] === 'hidden' || queryParams['visibility'] === 'shown') {
             this.selectedVisibility = queryParams['visibility'];
         }
+        this.searchString = queryParams['search'] || '';
         if (queryParams['sortColumn']) {
             this.sortColumn = queryParams['sortColumn'];
         }
@@ -209,6 +215,7 @@ export class TeachersListComponent implements OnInit {
                 selectedDistrictIds: this.selectedDistrictIds.length ? this.selectedDistrictIds.join(',') : undefined,
                 selectedSchoolIds: this.schoolId ? undefined : (this.selectedSchoolIds.length ? this.selectedSchoolIds.join(',') : undefined),
                 visibility: this.selectedVisibility === 'all' ? undefined : this.selectedVisibility,
+                search: this.searchString || undefined,
                 teacherPage: this.pageIndex || undefined,
                 teacherPageSize: this.pageSize === TABLE_PAGE_SIZE_DEFAULT ? undefined : this.pageSize,
                 sortColumn: this.sortColumn === 'fullname' ? undefined : this.sortColumn,
@@ -319,16 +326,35 @@ export class TeachersListComponent implements OnInit {
         this.loadTeachers();
     }
 
-    onFilterChange(filterData: any): void {
-        // Handle district filter change
-        if (filterData.districts !== undefined) {
-            this.onDistrictChange(filterData.districts);
-        }
+    /** Nothing to choose when the route or the role already fixes the school. */
+    get showScopeFilters(): boolean {
+        return !this.schoolId && !['schoolDirector', 'teacher'].includes(this.authService.getRole() ?? '');
+    }
 
-        // Handle school filter change
-        if (filterData.schools !== undefined) {
-            this.onSchoolChange(filterData.schools);
-        }
+    /** Filters that differ from the default; the school fixed by the route is not one of them. */
+    get activeFilterCount(): number {
+        if (this.schoolId) return this.selectedVisibility !== 'all' ? 1 : 0;
+        return (this.selectedDistrictIds.length > 0 ? 1 : 0)
+            + (this.selectedSchoolIds.length > 0 ? 1 : 0)
+            + (this.selectedVisibility !== 'all' ? 1 : 0);
+    }
+
+    onSearchChange(search: string): void {
+        this.searchString = search;
+        this.pageIndex = 0;
+        this.syncStateToUrl();
+        this.loadTeachers();
+    }
+
+    clearFilters(): void {
+        this.selectedDistrictIds = [];
+        this.selectedSchoolIds = this.schoolId ? [this.schoolId] : [];
+        this.selectedVisibility = 'all';
+        this.searchString = '';
+        this.pageIndex = 0;
+        this.syncStateToUrl();
+        this.loadSchools();
+        this.loadTeachers();
     }
 
     /** Справочник layihə müəllimləri по текущим фильтрам — все страницы одним запросом
@@ -405,6 +431,7 @@ export class TeachersListComponent implements OnInit {
         return {
             districtIds: this.selectedDistrictIds.join(","),
             schoolIds: this.selectedSchoolIds.join(","),
+            search: this.searchString || undefined,
             active: this.selectedVisibility === 'all' ? undefined : this.selectedVisibility === 'shown',
             sortColumn: this.sortColumn,
             sortDirection: this.sortDirection
@@ -419,7 +446,9 @@ export class TeachersListComponent implements OnInit {
         };
 
         this.isLoading = true;
-        this.teacherService.getTeachers(params)
+        this.hasError = false;
+        this.loadSubscription?.unsubscribe(); // a slower earlier search must not overwrite this one
+        this.loadSubscription = this.teacherService.getTeachers(params)
             .subscribe({
                 next: (response: TeacherResponse) => {
                     const paginatedData = ResponseHandlerUtil.extractPaginatedData<Teacher>(response);

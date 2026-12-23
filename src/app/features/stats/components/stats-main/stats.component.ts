@@ -38,7 +38,7 @@ import { ExcelService } from '../../../../core/services/excel.service';
 import { MomentDateFormatPipe } from '../../../../shared/pipes/moment-date-format.pipe';
 import { DashboardService } from '../../../dashboard/services/dashboard.service';
 import { UserSettings } from '../../../../core/models/settings.model';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, Subscription } from 'rxjs';
 import { getCurrentAcademicYear, academicYearLabel } from '../../../../core/utils/academic-year.util';
 import { DevelopingStudentsTabComponent } from '../developing-students-tab/developing-students-tab.component';
 import { MonthStudentsTabComponent } from '../month-students-tab/month-students-tab.component';
@@ -245,6 +245,8 @@ export class StatsComponent implements OnInit, OnDestroy {
     gradesOptions: number[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
     darkMode: boolean = false;
     searchString: string = '';
+    /** The request behind the visible table: a slower earlier search must not overwrite a newer one. */
+    private tableLoad?: Subscription;
     sortDirection: 'asc' | 'desc' | '' = 'desc';
     sortActive: string = 'score';
 
@@ -255,6 +257,7 @@ export class StatsComponent implements OnInit, OnDestroy {
         districtIds: string[];
         schoolIds: string[];
         teacherIds: string[];
+        search: string;
     }> = [];
 
     isAdminOrSuperAdmin$ = this.authService.isAdminOrSuperAdmin$;
@@ -289,8 +292,69 @@ export class StatsComponent implements OnInit, OnDestroy {
     private destroyRef = inject(DestroyRef);
 
     // Helper function to check if current tab is a student month tab
+    private readonly monthTabKeys = ['developingStudents', 'studentsOfMonth', 'studentsOfMonthByRepublic'];
     isStudentMonthTab(): boolean {
-        return ['developingStudents', 'studentsOfMonth', 'studentsOfMonthByRepublic'].includes(this.selectedTab);
+        return this.monthTabKeys.includes(this.selectedTab);
+    }
+
+    private get currentMonth(): string {
+        return `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    private get defaultExamTypeId(): number | null {
+        return this.examTypes.find(t => !t.isBase)?.id ?? this.examTypes[0]?.id ?? null;
+    }
+
+    /** Visible filters of the current tab that differ from the default. Role-forced ones are hidden
+     *  and do not count. */
+    get activeFilterCount(): number {
+        const tab = this.selectedTab;
+        const month = this.isStudentMonthTab();
+        const students = month || tab === 'allStudents';
+        return [
+            this.examTypeSelectable && this.selectedExamTypeId !== this.defaultExamTypeId,
+            month && this.selectedMonth !== this.currentMonth,
+            !month && this.selectedAcademicYear !== getCurrentAcademicYear(),
+            !month && !!this.selectedYearlyMonth,
+            tab !== 'allRegions' && !this.shouldHideRegionFilter && this.selectedRegionIds.length > 0,
+            tab !== 'allRegions' && tab !== 'allDistricts' && !this.shouldHideDistrictFilter && this.selectedDistrictIds.length > 0,
+            (students || tab === 'allTeachers') && !this.shouldHideSchoolFilter && this.selectedSchoolIds.length > 0,
+            students && !this.shouldHideTeacherFilter && this.selectedTeacherIds.length > 0,
+            students && !this.shouldHideGradeFilter && this.selectedGrades.length > 0,
+            month && !this.shouldHideLevelFilter && this.selectedLevels.length > 0,
+        ].filter(Boolean).length;
+    }
+
+    /** «Təmizlə»: back to the default state; selections forced by the role stay. */
+    clearFilters(): void {
+        if (!this.shouldHideRegionFilter) this.selectedRegionIds = [];
+        if (!this.shouldHideDistrictFilter) this.selectedDistrictIds = [];
+        if (!this.shouldHideSchoolFilter) this.selectedSchoolIds = [];
+        if (!this.shouldHideTeacherFilter) this.selectedTeacherIds = [];
+        this.selectedGrades = [];
+        this.selectedLevels = [];
+        if (this.examTypeSelectable) {
+            this.selectedExamTypeId = this.defaultExamTypeId;
+            this.rebuildLevelOptions();
+        }
+        this.selectedAcademicYear = getCurrentAcademicYear();
+        this.selectedYearlyMonth = 0;
+        this.selectedMonth = this.currentMonth;
+        this.updateMonthLabels();
+        this.searchString = '';
+        this.pageIndex = 0;
+        this.loadDistricts();
+        this.loadSchools();
+        this.loadTeachers();
+        this.reloadCurrentTab();
+        this.syncFiltersToUrl();
+    }
+
+    private updateMonthLabels(): void {
+        const month = this.monthNamePipe.transform(this.selectedMonth);
+        this.developingStudentsLabel$.next(`${month} ayında inkişaf edən şagirdlər`);
+        this.studentsOfMonthLabel$.next(`${month} ayında ayın şagirdləri`);
+        this.studentsOfMonthByRepublicLabel$.next(`${month} ayında respublika üzrə ayın şagirdləri`);
     }
 
     ngOnInit(): void {
@@ -354,7 +418,7 @@ export class StatsComponent implements OnInit, OnDestroy {
                 const restoredExamTypeId = params['examTypeId'] ? +params['examTypeId'] : NaN;
                 this.selectedExamTypeId = (!isNaN(restoredExamTypeId) && this.examTypes.some(t => t.id === restoredExamTypeId))
                     ? restoredExamTypeId
-                    : (this.examTypes.find(t => !t.isBase)?.id ?? this.examTypes[0]?.id ?? null);
+                    : this.defaultExamTypeId;
                 this.rebuildLevelOptions();
             }
 
@@ -362,7 +426,7 @@ export class StatsComponent implements OnInit, OnDestroy {
             this.loadDistricts();
 
             // Restore month and tab
-            this.selectedMonth = params['month'] || `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+            this.selectedMonth = params['month'] || this.currentMonth;
             this.selectedTab = params['tab'] || 'developingStudents';
 
             // Restore sort and pagination
@@ -410,9 +474,7 @@ export class StatsComponent implements OnInit, OnDestroy {
 
             const monthPart = this.selectedMonth.split('-')[1];
             if (monthPart !== '0') {
-                this.developingStudentsLabel$.next(`${this.monthNamePipe.transform(this.selectedMonth)} ayında inkişaf edən şagirdlər`);
-                this.studentsOfMonthLabel$.next(`${this.monthNamePipe.transform(this.selectedMonth)} ayında ayın şagirdləri`);
-                this.studentsOfMonthByRepublicLabel$.next(`${this.monthNamePipe.transform(this.selectedMonth)} ayında respublika üzrə ayın şagirdləri`);
+                this.updateMonthLabels();
             }
         });
     }
@@ -649,12 +711,13 @@ export class StatsComponent implements OnInit, OnDestroy {
             levels: this.selectedLevels.join(","),
             sortColumn: this.sortActive || 'averageScore',
             sortDirection: this.sortDirection || 'desc',
-            code: this.searchString || undefined,
+            search: this.searchString || undefined,
             month: this.selectedMonth,
             ...this.examTypeParams(),
         };
 
-        this.statsService.getDevelopingStudentsStats(params).subscribe({
+        this.tableLoad?.unsubscribe();
+        this.tableLoad = this.statsService.getDevelopingStudentsStats(params).subscribe({
             next: (response) => {
                 this.isloading = false;
                 this.stats.developingStudents = ResponseHandlerUtil.extractData<any[]>(response) || [];
@@ -689,12 +752,13 @@ export class StatsComponent implements OnInit, OnDestroy {
             levels: this.selectedLevels.join(","),
             sortColumn: this.sortActive || 'averageScore',
             sortDirection: this.sortDirection || 'desc',
-            code: this.searchString || undefined,
+            search: this.searchString || undefined,
             month: this.selectedMonth,
             ...this.examTypeParams(),
         };
 
-        this.statsService.getStudentsOfMonthStats(params).subscribe({
+        this.tableLoad?.unsubscribe();
+        this.tableLoad = this.statsService.getStudentsOfMonthStats(params).subscribe({
             next: (response) => {
                 this.isloading = false;
                 this.stats.studentsOfMonth = ResponseHandlerUtil.extractData<any[]>(response) || [];
@@ -729,12 +793,13 @@ export class StatsComponent implements OnInit, OnDestroy {
             levels: this.selectedLevels.join(","),
             sortColumn: this.sortActive || 'score',
             sortDirection: this.sortDirection || 'desc',
-            code: this.searchString || undefined,
+            search: this.searchString || undefined,
             month: this.selectedMonth,
             ...this.examTypeParams(),
         };
 
-        this.statsService.getStudentsOfMonthByRepublicStats(params).subscribe({
+        this.tableLoad?.unsubscribe();
+        this.tableLoad = this.statsService.getStudentsOfMonthByRepublicStats(params).subscribe({
             next: (response) => {
                 this.isloading = false;
                 this.stats.studentsOfMonthByRepublic = ResponseHandlerUtil.extractData<any[]>(response) || [];
@@ -771,7 +836,7 @@ export class StatsComponent implements OnInit, OnDestroy {
             grades: this.selectedGrades.join(","),
             sortColumn: this.sortActive || 'score',
             sortDirection: this.sortDirection || 'desc',
-            code: this.searchString || undefined,
+            search: this.searchString || undefined,
             academicYear: this.selectedAcademicYear,
             ...this.examTypeParams(),
             ratedOnly: true,
@@ -783,7 +848,8 @@ export class StatsComponent implements OnInit, OnDestroy {
         this.isloading = true;
         this.stats.students = [];
 
-        this.studentService.getStudents(params).subscribe({
+        this.tableLoad?.unsubscribe();
+        this.tableLoad = this.studentService.getStudents(params).subscribe({
             next: (response) => {
                 this.isloading = false;
                 const paginatedData = ResponseHandlerUtil.extractPaginatedData<Student>(response);
@@ -809,7 +875,7 @@ export class StatsComponent implements OnInit, OnDestroy {
             grades: this.selectedGrades.join(","),
             sortColumn: this.sortActive || 'score',
             sortDirection: this.sortDirection || 'desc',
-            code: this.searchString || undefined,
+            search: this.searchString || undefined,
             academicYear: this.selectedAcademicYear,
             ...this.examTypeParams(),
             ratedOnly: true,
@@ -818,7 +884,8 @@ export class StatsComponent implements OnInit, OnDestroy {
             params.month = this.selectedYearlyMonthParam;
         }
 
-        this.statsService.getTeachersStats(params).subscribe({
+        this.tableLoad?.unsubscribe();
+        this.tableLoad = this.statsService.getTeachersStats(params).subscribe({
             next: (response: any) => {
                 this.isloading = false;
                 const statsData = ResponseHandlerUtil.extractPaginatedData<Teacher>(response);
@@ -846,7 +913,7 @@ export class StatsComponent implements OnInit, OnDestroy {
             grades: this.selectedGrades.join(","),
             sortColumn: this.sortActive || 'score',
             sortDirection: this.sortDirection || 'desc',
-            code: this.searchString || undefined,
+            search: this.searchString || undefined,
             academicYear: this.selectedAcademicYear,
             ...this.examTypeParams(),
             ratedOnly: true,
@@ -855,7 +922,8 @@ export class StatsComponent implements OnInit, OnDestroy {
             params.month = this.selectedYearlyMonthParam;
         }
 
-        this.statsService.getSchoolsStats(params).subscribe({
+        this.tableLoad?.unsubscribe();
+        this.tableLoad = this.statsService.getSchoolsStats(params).subscribe({
             next: (response) => {
                 this.isloading = false;
                 const statsData = ResponseHandlerUtil.extractPaginatedData<School>(response);
@@ -877,7 +945,7 @@ export class StatsComponent implements OnInit, OnDestroy {
             regionIds: this.selectedRegionIds.join(","),
             sortColumn: this.sortActive || 'score',
             sortDirection: this.sortDirection || 'desc',
-            code: this.searchString || undefined,
+            search: this.searchString || undefined,
             academicYear: this.selectedAcademicYear,
             ...this.examTypeParams(),
             ratedOnly: true,
@@ -886,7 +954,8 @@ export class StatsComponent implements OnInit, OnDestroy {
             params.month = this.selectedYearlyMonthParam;
         }
 
-        this.statsService.getDistrictsStats(params).subscribe({
+        this.tableLoad?.unsubscribe();
+        this.tableLoad = this.statsService.getDistrictsStats(params).subscribe({
             next: (response: any) => {
                 this.isloading = false;
                 const statsData = ResponseHandlerUtil.extractPaginatedData<District>(response);
@@ -895,6 +964,7 @@ export class StatsComponent implements OnInit, OnDestroy {
                 this.totalCounts.allDistrictsTotalCount = statsData.totalCount || 0;
             },
             error: (error: Error) => {
+                this.isloading = false;
                 this.toastService.show(error.error.message, 'error');
             }
         });
@@ -906,7 +976,7 @@ export class StatsComponent implements OnInit, OnDestroy {
             size: this.pageSize,
             sortColumn: this.sortActive || 'score',
             sortDirection: this.sortDirection || 'desc',
-            code: this.searchString || undefined,
+            search: this.searchString || undefined,
             academicYear: this.selectedAcademicYear,
             ...this.examTypeParams(),
             ratedOnly: true,
@@ -915,7 +985,8 @@ export class StatsComponent implements OnInit, OnDestroy {
             params.month = this.selectedYearlyMonthParam;
         }
 
-        this.statsService.getRegionsStats(params).subscribe({
+        this.tableLoad?.unsubscribe();
+        this.tableLoad = this.statsService.getRegionsStats(params).subscribe({
             next: (response: any) => {
                 this.isloading = false;
                 const statsData = ResponseHandlerUtil.extractPaginatedData<Region>(response);
@@ -933,6 +1004,7 @@ export class StatsComponent implements OnInit, OnDestroy {
 
     onAcademicYearChanged(year: number): void {
         this.selectedAcademicYear = year;
+        this.pageIndex = 0;
         if (this.selectedTab === 'allStudents') {
             this.loadAllStudentsStats();
         } else if (this.selectedTab === 'allTeachers') {
@@ -950,6 +1022,7 @@ export class StatsComponent implements OnInit, OnDestroy {
     // Фильтр «Ay» на годовых вкладках (İlin ...) — п.10 ТЗ 04.09.2026.
     onYearlyMonthChanged(month: number): void {
         this.selectedYearlyMonth = month;
+        this.pageIndex = 0;
         // averageScore в месячном срезе не существует (бэкенд шлёт null) — сортировка по
         // ней осталась бы висеть на скрытой колонке.
         if (month && this.sortActive === 'averageScore') {
@@ -1094,9 +1167,7 @@ export class StatsComponent implements OnInit, OnDestroy {
         } else if (this.selectedTabIndex === 2) {
             this.loadStudentsOfMonthByRepublicStats();
         }
-        this.developingStudentsLabel$.next(`${this.monthNamePipe.transform(month)} ayında inkişaf edən şagirdlər`);
-        this.studentsOfMonthLabel$.next(`${this.monthNamePipe.transform(month)} ayında ayın şagirdləri`);
-        this.studentsOfMonthByRepublicLabel$.next(`${this.monthNamePipe.transform(month)} ayında respublika üzrə ayın şagirdləri`);
+        this.updateMonthLabels();
         // YENI_DUZELISLER_2026-09-17 п.9b: меняет фильтр (месяц) — URL должен это отражать.
         this.syncFiltersToUrl();
     }
@@ -1170,6 +1241,7 @@ export class StatsComponent implements OnInit, OnDestroy {
 
     onRegionSelectChanged(regionIds: string[]) {
         this.selectedRegionIds = regionIds;
+        this.pageIndex = 0;
         // Выбор региона сужает список районов в соседнем селекте (иерархия сверху вниз,
         // по образцу связки район→школа)
         this.selectedDistrictIds = [];
@@ -1206,6 +1278,7 @@ export class StatsComponent implements OnInit, OnDestroy {
 
     onDistrictSelectChanged(districtIds: string[]) {
         this.selectedDistrictIds = districtIds;
+        this.pageIndex = 0;
         if (this.isStudentMonthTab()) {
             this.loadSchools();
             this.loadTeachers();
@@ -1235,6 +1308,7 @@ export class StatsComponent implements OnInit, OnDestroy {
 
     onSchoolSelectChanged(schoolIds: string[]) {
         this.selectedSchoolIds = schoolIds;
+        this.pageIndex = 0;
         if (this.isStudentMonthTab()) {
             this.loadTeachers();
             this.loadMonthStudentsStats();
@@ -1251,6 +1325,7 @@ export class StatsComponent implements OnInit, OnDestroy {
 
     onTeacherSelectChanged(teacherIds: string[]) {
         this.selectedTeacherIds = teacherIds;
+        this.pageIndex = 0;
         if (this.isStudentMonthTab()) {
             this.loadMonthStudentsStats();
         }
@@ -1262,6 +1337,7 @@ export class StatsComponent implements OnInit, OnDestroy {
 
     onGradeSelectChanged(grades: number[]) {
         this.selectedGrades = grades;
+        this.pageIndex = 0;
         if (this.isStudentMonthTab()) {
             this.loadMonthStudentsStats();
         }
@@ -1502,7 +1578,7 @@ export class StatsComponent implements OnInit, OnDestroy {
             size: TABLE_EXPORT_PAGE_SIZE,
             sortColumn: this.sortActive || 'score',
             sortDirection: this.sortDirection || 'desc',
-            code: this.searchString || undefined,
+            search: this.searchString || undefined,
             academicYear: this.selectedAcademicYear,
             ...this.examTypeParams(),
             ratedOnly: true,
@@ -1621,22 +1697,38 @@ export class StatsComponent implements OnInit, OnDestroy {
 
     selectTab(index: number): void {
         this.selectedTabIndex = index;
+        this.pageIndex = 0;
         this.onTabChange({ index, tab: { textLabel: this.tabs[index].label } });
         // YENI_DUZELISLER_2026-09-17 п.9b: единственная точка входа смены вкладки (клик по табу,
         // drill-down goBack()/onXRowClick — все они заканчиваются здесь) — синк URL один раз.
         this.syncFiltersToUrl();
     }
 
-    // Navigation between stats tabs with filtering
-    onRegionRowClick(regionId: string): void {
-        // Save current state to history before navigating
+    /** Tab chosen by the user. A name typed for students means nothing among schools, so the search
+     *  survives only between tabs that list the same kind of rows. */
+    onTabSelected(index: number): void {
+        const kind = (tab: string) => this.monthTabKeys.includes(tab) ? 'allStudents' : tab;
+        const nextTab = this.tabs[index]?.key;
+        if (nextTab && kind(nextTab) !== kind(this.selectedTab)) this.searchString = '';
+        this.selectTab(index);
+    }
+
+    /** Saves the state for the in-tab «Geri»; the search belongs to the rows being left. */
+    private rememberStateForDrillDown(): void {
         this.navigationHistory.push({
             tabIndex: this.selectedTabIndex,
             regionIds: [...this.selectedRegionIds],
             districtIds: [...this.selectedDistrictIds],
             schoolIds: [...this.selectedSchoolIds],
-            teacherIds: [...this.selectedTeacherIds]
+            teacherIds: [...this.selectedTeacherIds],
+            search: this.searchString
         });
+        this.searchString = '';
+    }
+
+    // Navigation between stats tabs with filtering
+    onRegionRowClick(regionId: string): void {
+        this.rememberStateForDrillDown();
 
         // Navigate to Districts Year tab (index 6) with region filter
         this.selectedRegionIds = [regionId];
@@ -1648,14 +1740,7 @@ export class StatsComponent implements OnInit, OnDestroy {
     }
 
     onDistrictRowClick(districtId: string): void {
-        // Save current state to history before navigating
-        this.navigationHistory.push({
-            tabIndex: this.selectedTabIndex,
-            regionIds: [...this.selectedRegionIds],
-            districtIds: [...this.selectedDistrictIds],
-            schoolIds: [...this.selectedSchoolIds],
-            teacherIds: [...this.selectedTeacherIds]
-        });
+        this.rememberStateForDrillDown();
 
         // Navigate to Schools Year tab (index 5) with district filter
         this.selectedDistrictIds = [districtId];
@@ -1665,14 +1750,7 @@ export class StatsComponent implements OnInit, OnDestroy {
     }
 
     onSchoolRowClick(schoolId: string): void {
-        // Save current state to history before navigating
-        this.navigationHistory.push({
-            tabIndex: this.selectedTabIndex,
-            regionIds: [...this.selectedRegionIds],
-            districtIds: [...this.selectedDistrictIds],
-            schoolIds: [...this.selectedSchoolIds],
-            teacherIds: [...this.selectedTeacherIds]
-        });
+        this.rememberStateForDrillDown();
 
         // Navigate to Teachers Year tab (index 4) with school filter
         this.selectedSchoolIds = [schoolId];
@@ -1681,14 +1759,7 @@ export class StatsComponent implements OnInit, OnDestroy {
     }
 
     onTeacherRowClick(teacherId: string): void {
-        // Save current state to history before navigating
-        this.navigationHistory.push({
-            tabIndex: this.selectedTabIndex,
-            regionIds: [...this.selectedRegionIds],
-            districtIds: [...this.selectedDistrictIds],
-            schoolIds: [...this.selectedSchoolIds],
-            teacherIds: [...this.selectedTeacherIds]
-        });
+        this.rememberStateForDrillDown();
 
         // Navigate to Students Year tab (index 3) with teacher filter
         this.selectedTeacherIds = [teacherId];
@@ -1718,6 +1789,7 @@ export class StatsComponent implements OnInit, OnDestroy {
         this.selectedDistrictIds = previousState.districtIds;
         this.selectedSchoolIds = previousState.schoolIds;
         this.selectedTeacherIds = previousState.teacherIds;
+        this.searchString = previousState.search;
         this.loadDistricts();
 
         // Navigate to previous tab

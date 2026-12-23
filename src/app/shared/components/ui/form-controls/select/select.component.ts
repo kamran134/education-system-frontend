@@ -11,6 +11,13 @@ export interface SelectOption {
   disabled?: boolean;
 }
 
+/** Case- and diacritics-insensitive form: plain toLowerCase() never matches «İ» with «i».
+ *  Mirrors the backend's entity-search.util. */
+function foldAzerbaijani(text: string): string {
+  const map: Record<string, string> = { 'İ': 'i', 'I': 'i', 'ı': 'i', 'Ə': 'e', 'ə': 'e', 'Ö': 'o', 'ö': 'o', 'Ü': 'u', 'ü': 'u', 'Ğ': 'g', 'ğ': 'g', 'Ş': 's', 'ş': 's', 'Ç': 'c', 'ç': 'c' };
+  return text.replace(/[İIıƏəÖöÜüĞğŞşÇç]/g, ch => map[ch]).toLowerCase();
+}
+
 @Component({
     selector: 'app-select',
     imports: [FormsModule, LucideAngularModule, OverlayModule],
@@ -39,7 +46,10 @@ export interface SelectOption {
         stable across change-detection passes. Single/multi content swaps inside it. -->
         <div #selectTrigger="cdkOverlayOrigin"
           cdkOverlayOrigin
-          class="relative cursor-pointer min-h-[40px]"
+          class="relative min-h-[40px]"
+          [class.cursor-pointer]="!disabled"
+          [class.cursor-not-allowed]="disabled"
+          [class.opacity-60]="disabled"
           (click)="toggleDropdown()"
           [class.ring-2]="isOpen"
           [class.ring-primary-500]="isOpen"
@@ -50,13 +60,24 @@ export interface SelectOption {
           >
           <!-- Single Select -->
           @if (!multiple) {
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between min-h-[24px]">
               <span class="block truncate" [class.text-gray-500]="!selectedOption">
                 {{ selectedOption?.label || placeholder || 'Seçin...' }}
               </span>
+              @if (clearable && !disabled && selectedOption) {
+                <button
+                  type="button"
+                  class="ml-auto flex-shrink-0 rounded p-0.5 text-gray-400 hover:text-gray-600"
+                  aria-label="Seçimi sil"
+                  (click)="clearValue($event)"
+                  >
+                  <lucide-icon [img]="X" [size]="16" class="h-4 w-4"></lucide-icon>
+                </button>
+              }
               <lucide-icon
                 [img]="ChevronDown"
-                class="h-4 w-4 text-gray-400 transition-transform duration-200"
+                [size]="16"
+                class="h-4 w-4 flex-shrink-0 text-gray-400 transition-transform duration-200"
                 [class.rotate-180]="isOpen"
               ></lucide-icon>
             </div>
@@ -64,7 +85,7 @@ export interface SelectOption {
     
           <!-- Multi Select -->
           @if (multiple) {
-            <div class="flex items-center justify-between min-h-[24px]">
+            <div class="flex items-center justify-between gap-2 min-h-[24px]">
               <!-- Selected Options -->
               @if (selectedOptions.length > 0) {
                 <div class="flex flex-wrap gap-1">
@@ -72,13 +93,15 @@ export interface SelectOption {
                     <span
                       class="inline-flex items-center rounded-full bg-primary-100 px-2 py-0.5 text-xs font-medium text-primary-800">
                       {{ option.label }}
-                      <button
-                        type="button"
-                        class="ml-1 inline-flex h-3 w-3 flex-shrink-0 items-center justify-center rounded-full text-primary-400 hover:bg-primary-200 hover:text-primary-500"
-                        (click)="removeOption($event, option.value)"
-                        >
-                        <lucide-icon [img]="X" class="h-2 w-2"></lucide-icon>
-                      </button>
+                      @if (!disabled) {
+                        <button
+                          type="button"
+                          class="ml-1 inline-flex h-3 w-3 flex-shrink-0 items-center justify-center rounded-full text-primary-400 hover:bg-primary-200 hover:text-primary-500"
+                          (click)="removeOption($event, option.value)"
+                          >
+                          <lucide-icon [img]="X" class="h-2 w-2"></lucide-icon>
+                        </button>
+                      }
                     </span>
                   }
                 </div>
@@ -87,7 +110,8 @@ export interface SelectOption {
               }
               <lucide-icon
                 [img]="ChevronDown"
-                class="h-4 w-4 text-gray-400 transition-transform duration-200 flex-shrink-0 ml-2"
+                [size]="16"
+                class="h-4 w-4 text-gray-400 transition-transform duration-200 flex-shrink-0"
                 [class.rotate-180]="isOpen"
               ></lucide-icon>
             </div>
@@ -149,7 +173,7 @@ export interface SelectOption {
               [class.cursor-not-allowed]="option.disabled"
               (click)="selectOption(option)"
               >
-              <div class="flex items-center justify-between">
+              <div class="flex items-center justify-between min-h-[24px]">
                 <span>{{ option.label }}</span>
                 @if (multiple && isSelected(option.value)) {
                   <div class="text-primary-600">
@@ -237,9 +261,8 @@ export class SelectComponent implements ControlValueAccessor, OnInit, OnDestroy 
   get filteredOptions(): SelectOption[] {
     if (!this.searchTerm) return this.options;
     
-    return this.options.filter(option => 
-      option.label.toLowerCase().includes(this.searchTerm.toLowerCase())
-    );
+    const term = foldAzerbaijani(this.searchTerm);
+    return this.options.filter(option => foldAzerbaijani(option.label).includes(term));
   }
 
   ngOnInit(): void {
@@ -291,6 +314,13 @@ export class SelectComponent implements ControlValueAccessor, OnInit, OnDestroy 
 
     this.onChange(this.value);
     this.selectionChange.emit(this.value);
+  }
+
+  clearValue(event: Event): void {
+    event.stopPropagation();
+    this.value = null;
+    this.onChange(null);
+    this.selectionChange.emit(null);
   }
 
   removeOption(event: Event, optionValue: any): void {

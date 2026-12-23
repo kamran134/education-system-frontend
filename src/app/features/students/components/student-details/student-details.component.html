@@ -162,14 +162,11 @@
           }
           <!-- Current year results -->
           @if (currentResults.length > 0) {
-            @if (currentResultsTitle) {
-              <h3 class="mb-2 text-sm font-semibold text-gray-900">{{ currentResultsTitle }}</h3>
-            }
-            <div class="overflow-x-auto">
+            <app-result-section tone="current" [examName]="examNameOf(currentResults)" [subtitle]="currentResultsSubtitle">
               <table class="w-full border-collapse">
                 <thead>
                   <tr class="bg-gray-50">
-                    <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">İmtahan tarixi</th>
+                    <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">İmtahan</th>
                     <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Pillə</th>
                     <!-- YENI_DUZELISLER_2026-09-17 п.5: "Ümumi bal" → "Bal faizi" — процент, если известно число вопросов. -->
                     <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Bal faizi</th>
@@ -191,7 +188,10 @@
                   @for (result of currentResults; track trackByResultId($index, result)) {
                     <tr class="hover:bg-gray-50 transition-colors group">
                       <td class="px-4 py-3 text-sm text-gray-900 border-b border-gray-100">
-                        {{ result.exam?.date | date: 'dd.MM.yyyy' }}
+                        @if (examTitle(result); as title) {
+                          <div class="font-medium">{{ title }}</div>
+                        }
+                        <div class="text-gray-500">{{ result.exam?.date | date: 'dd.MM.yyyy' }}</div>
                       </td>
                       <td class="px-4 py-3 text-sm border-b border-gray-100">
                         <!-- YENI_DUZELISLER_2026-09-17 п.2: цвета пилле как на обложке лендинга/metodika
@@ -252,7 +252,7 @@
                   }
                 </tbody>
               </table>
-            </div>
+            </app-result-section>
           }
           <!-- Əvvəlki siniflərin nəticələri — фильтр по классам вместо старого тоггла (П.10b) -->
           @if (previousGradeOptions.length > 0) {
@@ -276,26 +276,28 @@
                 }
               </div>
               @for (group of expandedResultGroups; track group.grade) {
-                <h3 class="mt-5 mb-2 text-sm font-semibold text-gray-900">{{ group.title }}</h3>
-                <div class="overflow-x-auto">
+                <app-result-section class="mt-5" tone="previous" [examName]="examNameOf(group.results)" [subtitle]="group.title">
                   <table class="w-full border-collapse">
                     <thead>
-                      <tr class="bg-blue-50">
-                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-blue-100">İmtahan tarixi</th>
-                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-blue-100">Pillə</th>
+                      <tr class="bg-gray-50">
+                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">İmtahan</th>
+                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Pillə</th>
                         <!-- YENI_DUZELISLER_2026-09-17 п.5: "Ümumi bal" → "Bal faizi". -->
-                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-blue-100">Bal faizi</th>
+                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Bal faizi</th>
                         <!-- KICIK_DUZELISLER_2026-09-11 п.1: «Fənlər üzrə ballar» до «Reytinq xalı» — как в Excel-выгрузке -->
-                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-blue-100">Fənlər üzrə ballar</th>
-                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-blue-100">Ay üzrə Reytinq xalı</th>
-                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-blue-100">Ay üzrə uğuru</th>
+                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Fənlər üzrə ballar</th>
+                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Ay üzrə Reytinq xalı</th>
+                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Ay üzrə uğuru</th>
                       </tr>
                     </thead>
                     <tbody>
                       @for (result of group.results; track trackByResultId($index, result)) {
-                        <tr class="hover:bg-blue-50 transition-colors">
+                        <tr class="hover:bg-gray-50 transition-colors">
                           <td class="px-4 py-3 text-sm text-gray-900 border-b border-gray-100">
-                            {{ result.exam?.date ? (result.exam?.date | date: 'dd.MM.yyyy') : '—' }}
+                            @if (examTitle(result); as title) {
+                              <div class="font-medium">{{ title }}</div>
+                            }
+                            <div class="text-gray-500">{{ result.exam?.date ? (result.exam?.date | date: 'dd.MM.yyyy') : '—' }}</div>
                           </td>
                           <td class="px-4 py-3 text-sm border-b border-gray-100">
                             <!-- YENI_DUZELISLER_2026-09-17 п.2: цвета пилле как на обложке лендинга/metodika;
@@ -341,7 +343,7 @@
                       }
                     </tbody>
                   </table>
-                </div>
+                </app-result-section>
               }
             </div>
           }
@@ -371,12 +373,11 @@
                     </app-select>
                   </div>
                   @for (group of otherResultGroups; track group.examTypeId) {
-                    <h3 class="mt-5 mb-2 text-sm font-semibold text-gray-900">{{ group.title }}</h3>
-                    <div class="overflow-x-auto">
+                    <app-result-section class="mt-5" tone="other" [examName]="group.title" [subtitle]="group.results.length + ' nəticə'">
                       <table class="w-full border-collapse">
                         <thead>
                           <tr class="bg-gray-50">
-                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">İmtahan tarixi</th>
+                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">İmtahan</th>
                             <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Pillə</th>
                             <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Bal faizi</th>
                             <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Fənlər üzrə ballar</th>
@@ -388,7 +389,10 @@
                           @for (result of group.results; track trackByResultId($index, result)) {
                             <tr class="hover:bg-gray-50 transition-colors">
                               <td class="px-4 py-3 text-sm text-gray-900 border-b border-gray-100">
-                                {{ result.exam?.date ? (result.exam?.date | date: 'dd.MM.yyyy') : '—' }}
+                                @if (examTitle(result); as title) {
+                                  <div class="font-medium">{{ title }}</div>
+                                }
+                                <div class="text-gray-500">{{ result.exam?.date ? (result.exam?.date | date: 'dd.MM.yyyy') : '—' }}</div>
                               </td>
                               <td class="px-4 py-3 text-sm border-b border-gray-100">
                                 <span [class]="'px-2 py-1 text-xs font-medium rounded-full ' + levelBadgeClass(result.level)">
@@ -435,7 +439,7 @@
                           }
                         </tbody>
                       </table>
-                    </div>
+                    </app-result-section>
                   }
                 </div>
               }

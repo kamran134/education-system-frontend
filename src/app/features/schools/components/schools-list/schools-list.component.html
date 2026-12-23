@@ -11,41 +11,37 @@
   >
   <!-- Filters Section -->
   <div slot="filters">
-    <!-- Simple filter for districts -->
-    <div class="bg-white rounded-lg border border-gray-200 p-4">
-      <div class="flex items-center space-x-2 mb-4">
-        <h3 class="text-sm font-medium text-gray-900">Filtrlər</h3>
-        @if (districts.length === 0) {
-          <span class="text-xs text-gray-500">(Təhsil sektorları yüklənir...)</span>
-        }
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div>
-          <app-select
-            label="Təhsil sektorlarını seçin"
-            [multiple]="true"
-            [(ngModel)]="selectedDistrictIds"
-            [options]="districtOptions"
-            [disabled]="districts.length === 0"
-            (ngModelChange)="onFilterChange({districtIds: $event})">
-          </app-select>
-        </div>
-
-        <!-- Visibility Filter (только для admin-подобных ролей — проверить, кто ошибочно скрыт) -->
-        @if (canFilterByVisibility) {
-          <div>
-            <app-select
-              label="Görünürlük"
-              placeholder="Hamısı"
-              [(ngModel)]="selectedVisibility"
-              [options]="visibilityOptions"
-              (ngModelChange)="onVisibilityChange($event)">
-            </app-select>
-          </div>
-        }
-      </div>
-    </div>
+    <app-filter-panel
+      searchPlaceholder="Kod və ya ad üzrə axtarış"
+      [search]="searchString"
+      [activeCount]="activeFilterCount"
+      [hasFilters]="showScopeFilters || canFilterByVisibility"
+      (searchChange)="onSearchChange($event)"
+      (cleared)="clearFilters()"
+      >
+      @if (showScopeFilters) {
+        <app-select
+          label="Təhsil sektorları"
+          placeholder="Hamısı"
+          [multiple]="true"
+          [searchable]="true"
+          [(ngModel)]="selectedDistrictIds"
+          [options]="districtOptions"
+          [disabled]="districts.length === 0"
+          (ngModelChange)="onFilterChange()">
+        </app-select>
+      }
+      <!-- Admin-like roles only: find the schools hidden by mistake -->
+      @if (canFilterByVisibility) {
+        <app-select
+          label="Görünürlük"
+          placeholder="Hamısı"
+          [(ngModel)]="selectedVisibility"
+          [options]="visibilityOptions"
+          (ngModelChange)="onFilterChange()">
+        </app-select>
+      }
+    </app-filter-panel>
   </div>
 
   <!-- Table Section -->

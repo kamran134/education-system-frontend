@@ -32,15 +32,14 @@ import { DEFAULT_EXAM_RESULT_COLUMNS } from '../../../core/config/column-catalog
 import { academicYearLabel, academicYearOfDate, getCurrentAcademicYear } from '../../../core/utils/academic-year.util';
 
 // UI Components
-import { LucideAngularModule, Search, Download, Filter, X, Edit2, ArrowLeft } from 'lucide-angular';
+import { LucideAngularModule, Download, Edit2, ArrowLeft } from 'lucide-angular';
 import { ConfirmDialogService } from '../../../shared/components/ui/confirm-dialog/confirm-dialog.service';
 import { ToastService } from '../../../shared/components/ui/toast/toast.service';
 import { ButtonComponent } from '../../../shared/components/ui/button/button.component';
-import { InputComponent } from '../../../shared/components/ui/form-controls/input/input.component';
+import { FilterPanelComponent } from '../../../shared/components/ui/filter-panel/filter-panel.component';
 import { SelectComponent, SelectOption } from '../../../shared/components/ui/form-controls/select/select.component';
 import { DataTableComponent, TableColumn, TableAction, PaginationEvent } from '../../../shared/components/ui/data-table/data-table.component';
 import { TABLE_PAGE_SIZE_DEFAULT } from '../../../shared/components/ui/data-table/table-defaults';
-import { FilterMemoryService } from '../../../core/services/filter-memory.service';
 import { FullscreenPanelComponent } from '../../../shared/components/ui/fullscreen-panel/fullscreen-panel.component';
 
 @Component({
@@ -51,7 +50,7 @@ import { FullscreenPanelComponent } from '../../../shared/components/ui/fullscre
         FormsModule,
         LucideAngularModule,
         ButtonComponent,
-        InputComponent,
+        FilterPanelComponent,
         SelectComponent,
         DataTableComponent,
         FullscreenPanelComponent
@@ -61,10 +60,7 @@ import { FullscreenPanelComponent } from '../../../shared/components/ui/fullscre
 })
 export class ExamResultsComponent implements OnInit {
     // Icons
-    readonly Search = Search;
     readonly Download = Download;
-    readonly Filter = Filter;
-    readonly X = X;
     readonly Edit2 = Edit2;
     readonly ArrowLeft = ArrowLeft;
 
@@ -91,20 +87,19 @@ export class ExamResultsComponent implements OnInit {
     isLoadingExams = false;
 
     // Filters
-    searchText = '';
-    studentCode = '';
+    /** Student's code or name. */
+    searchString = '';
     selectedDistrictIds: string[] = [];
     selectedSchoolIds: string[] = [];
     selectedTeacherIds: string[] = [];
     selectedExamIds: string[] = [];
+    /** The preselected latest exam: a default, so it does not count as an active filter. */
+    private defaultExamIds: string[] = [];
     selectedGrades: number[] = [];
     // Pillə band codes (customer request 30.10.2026); the options follow the selected exam type's scale.
     selectedLevels: string[] = [];
     // правки заказчика 20.09.2026 — селект типа экзамена, по умолчанию базовый.
     selectedExamTypeId: number | null = null;
-
-    // Filter visibility
-    showFilters = false;
 
     /** examTypeId/examIds read from the URL in applyQueryParamFilters(), see loadInitialResults(). */
     private urlExamTypeId: number | null = null;
@@ -220,8 +215,7 @@ export class ExamResultsComponent implements OnInit {
         private examTypeService: ExamTypeService,
         private levelScaleService: LevelScaleService,
         private route: ActivatedRoute,
-        private router: Router,
-        private filterMemory: FilterMemoryService
+        private router: Router
     ) {}
 
     ngOnInit(): void {
@@ -265,6 +259,7 @@ export class ExamResultsComponent implements OnInit {
             takeUntilDestroyed(this.destroyRef)
         ).subscribe(examId => {
             this.selectedExamIds = examId != null ? [String(examId)] : [];
+            this.defaultExamIds = [...this.selectedExamIds];
             this.pageIndex = 0;
             this.loadExamResults();
         });
@@ -279,8 +274,7 @@ export class ExamResultsComponent implements OnInit {
         // schoolIds/teacherIds в queryParams) — читаем один раз, до первого filterTrigger$, по
         // образцу statistics-main.component.ts::applyQueryParamFilters(). Серверный скоуп по
         // ролям (examResults.controller.ts) остаётся как есть — здесь только предвыбор фронта.
-        const hasQueryFilters = this.applyQueryParamFilters();
-        if (hasQueryFilters || this.filterMemory.takeRestored()) this.showFilters = true;
+        this.applyQueryParamFilters();
 
         // Тот же приём каскада district → school → teacher, что и в onDistrictChange/onSchoolChange
         // ниже — но без повторного вызова loadExamResults() (первый запрос списка шлёт предвыбор экзамена, Г3 A).
@@ -300,22 +294,17 @@ export class ExamResultsComponent implements OnInit {
         // The first list request is sent by the latest-exam preselect (see loadExamTypes), not here.
     }
 
-    /** YENI_DUZELISLER_2026-09-17 п.7c: см. вызов в ngOnInit(). Возвращает true, если хоть один
-     *  фильтр пришёл из ссылки — используется, чтобы сразу раскрыть панель фильтров. */
-    private applyQueryParamFilters(): boolean {
+    /** YENI_DUZELISLER_2026-09-17 п.7c: см. вызов в ngOnInit(). */
+    private applyQueryParamFilters(): void {
         const params = this.route.snapshot.queryParams;
-        let hasFilters = false;
         if (params['districtIds']) {
             this.selectedDistrictIds = String(params['districtIds']).split(',').filter((id: string) => id.trim() !== '');
-            hasFilters = true;
         }
         if (params['schoolIds']) {
             this.selectedSchoolIds = String(params['schoolIds']).split(',').filter((id: string) => id.trim() !== '');
-            hasFilters = true;
         }
         if (params['teacherIds']) {
             this.selectedTeacherIds = String(params['teacherIds']).split(',').filter((id: string) => id.trim() !== '');
-            hasFilters = true;
         }
         // The rest is written by syncStateToUrl() — back from a student card or restored by
         // FilterMemoryService. examIds from the URL replace the latest-exam preselect (see loadExamTypes).
@@ -326,29 +315,19 @@ export class ExamResultsComponent implements OnInit {
         if (params['examIds']) {
             this.selectedExamIds = String(params['examIds']).split(',').filter((id: string) => id.trim() !== '');
             this.examIdsFromUrl = this.selectedExamIds.length > 0;
-            hasFilters = true;
         }
         if (params['grades']) {
             this.selectedGrades = String(params['grades']).split(',').map(Number).filter((g: number) => !isNaN(g));
-            hasFilters = true;
         }
         if (params['levels']) {
             this.selectedLevels = String(params['levels']).split(',').filter((l: string) => l.trim() !== '');
-            hasFilters = true;
         }
-        if (params['search']) {
-            this.searchText = String(params['search']);
-            hasFilters = true;
-        }
-        if (params['code']) {
-            this.studentCode = String(params['code']);
-            hasFilters = true;
-        }
+        // `code` — links saved before the two search fields were merged.
+        this.searchString = String(params['search'] || params['code'] || '');
         if (params['page']) this.pageIndex = Math.max(0, (parseInt(params['page'], 10) || 1) - 1);
         if (params['size']) this.pageSize = parseInt(params['size'], 10) || TABLE_PAGE_SIZE_DEFAULT;
         if (params['sortColumn']) this.sortColumn = String(params['sortColumn']);
         if (params['sortDirection'] === 'asc' || params['sortDirection'] === 'desc') this.sortDirection = params['sortDirection'];
-        return hasFilters;
     }
 
     /** Every list request writes the on-screen state into the URL (replaceUrl): location.back() from
@@ -368,7 +347,7 @@ export class ExamResultsComponent implements OnInit {
                 grades: f.grades,
                 levels: f.levels,
                 search: f.search,
-                code: f.code,
+                code: undefined,
                 page: this.pageIndex ? this.pageIndex + 1 : undefined,
                 size: this.pageSize === TABLE_PAGE_SIZE_DEFAULT ? undefined : this.pageSize,
                 sortColumn: this.sortColumn || undefined,
@@ -605,6 +584,7 @@ export class ExamResultsComponent implements OnInit {
 
     onDistrictChange(districtIds: string[]): void {
         this.selectedDistrictIds = districtIds;
+        this.pageIndex = 0;
         this.selectedSchoolIds = [];
         this.selectedTeacherIds = [];
         this.schools = [];
@@ -618,6 +598,7 @@ export class ExamResultsComponent implements OnInit {
 
     onSchoolChange(schoolIds: string[]): void {
         this.selectedSchoolIds = schoolIds;
+        this.pageIndex = 0;
         this.selectedTeacherIds = [];
         this.teachers = [];
 
@@ -629,6 +610,7 @@ export class ExamResultsComponent implements OnInit {
 
     onTeacherChange(teacherIds: string[]): void {
         this.selectedTeacherIds = teacherIds;
+        this.pageIndex = 0;
         this.loadExamResults();
     }
 
@@ -659,12 +641,8 @@ export class ExamResultsComponent implements OnInit {
         this.preselectLatestExam();
     }
 
-    onSearch(): void {
-        this.pageIndex = 0;
-        this.loadExamResults();
-    }
-
-    onStudentCodeChange(): void {
+    onSearchChange(search: string): void {
+        this.searchString = search;
         this.pageIndex = 0;
         this.loadExamResults();
     }
@@ -686,13 +664,22 @@ export class ExamResultsComponent implements OnInit {
         this.router.navigate(['/panel']);
     }
 
-    toggleFilters(): void {
-        this.showFilters = !this.showFilters;
+    /** Visible filters that differ from the default (base type + its latest exam). */
+    get activeFilterCount(): number {
+        const base = this.examTypes.find(t => t.isBase) ?? this.examTypes[0];
+        return [
+            !!base && this.selectedExamTypeId !== base.id,
+            this.selectedExamIds.map(String).join() !== this.defaultExamIds.join(),
+            !this.hideDistrictFilter && this.selectedDistrictIds.length > 0,
+            !this.hideSchoolFilter && this.selectedSchoolIds.length > 0,
+            !this.hideTeacherFilter && this.selectedTeacherIds.length > 0,
+            this.selectedGrades.length > 0,
+            this.selectedLevels.length > 0,
+        ].filter(Boolean).length;
     }
 
     clearFilters(): void {
-        this.searchText = '';
-        this.studentCode = '';
+        this.searchString = '';
         this.selectedDistrictIds = [];
         this.selectedSchoolIds = [];
         this.selectedTeacherIds = [];
@@ -700,7 +687,7 @@ export class ExamResultsComponent implements OnInit {
         this.selectedGrades = [];
         this.selectedLevels = [];
         this.schools = [];
-        this.teachers = [];
+        if (!this.hideSchoolFilter) this.teachers = [];
         this.pageIndex = 0;
         // правки заказчика 20.09.2026 — сброс типа экзамена возвращает к базовому, не к «всем».
         this.selectedExamTypeId = this.examTypes.find(t => t.isBase)?.id ?? this.examTypes[0]?.id ?? null;
@@ -801,8 +788,7 @@ export class ExamResultsComponent implements OnInit {
     /** The on-screen filter without paging/sorting — shared by the list and «Filtrə uyğun nəticələri sil». */
     private buildFilterParams(): FilterParams {
         return {
-            search: this.searchText || undefined,
-            code: this.studentCode || undefined,
+            search: this.searchString || undefined,
             districtIds: this.selectedDistrictIds.length > 0 ? this.selectedDistrictIds : undefined,
             schoolIds: this.selectedSchoolIds.length > 0 ? this.selectedSchoolIds : undefined,
             teacherIds: this.selectedTeacherIds.length > 0 ? this.selectedTeacherIds : undefined,

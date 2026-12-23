@@ -32,38 +32,41 @@
 
   <!-- Rayon/məktəb/müəllim filtrləri — yalnız bağlılığı olan rollarda (schoolDirector/teacher/student) -->
   @if (showHierarchyFilters) {
-    <div class="bg-white rounded-lg border border-gray-200 p-4 mb-4">
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <app-select
-          label="Təhsil sektoru"
-          [multiple]="true"
-          [(ngModel)]="selectedDistrictIds"
-          [options]="districtOptions"
-          placeholder="Hamısı"
-          (ngModelChange)="onDistrictChange($event)">
-        </app-select>
-
-        <app-select
-          label="Məktəb"
-          [multiple]="true"
-          [(ngModel)]="selectedSchoolIds"
-          [options]="schoolOptions"
-          [disabled]="selectedDistrictIds.length === 0"
-          placeholder="Hamısı"
-          (ngModelChange)="onSchoolChange($event)">
-        </app-select>
-
-        <app-select
-          label="Layihə müəllimi"
-          [multiple]="true"
-          [(ngModel)]="selectedTeacherIds"
-          [options]="teacherOptions"
-          [disabled]="selectedSchoolIds.length === 0"
-          placeholder="Hamısı"
-          (ngModelChange)="onTeacherChange($event)">
-        </app-select>
-      </div>
-    </div>
+    <app-filter-panel
+      class="block mb-4"
+      [activeCount]="activeFilterCount"
+      (cleared)="clearFilters()"
+      >
+      <app-select
+        label="Təhsil sektorları"
+        placeholder="Hamısı"
+        [multiple]="true"
+        [searchable]="true"
+        [(ngModel)]="selectedDistrictIds"
+        [options]="districtOptions"
+        (ngModelChange)="onDistrictChange($event)">
+      </app-select>
+      <app-select
+        label="Məktəblər"
+        [placeholder]="(selectedDistrictIds.length === 0) ? 'Əvvəl təhsil sektoru seçin' : 'Hamısı'"
+        [multiple]="true"
+        [searchable]="true"
+        [(ngModel)]="selectedSchoolIds"
+        [options]="schoolOptions"
+        [disabled]="selectedDistrictIds.length === 0"
+        (ngModelChange)="onSchoolChange($event)">
+      </app-select>
+      <app-select
+        label="Layihə müəllimləri"
+        [placeholder]="(selectedSchoolIds.length === 0) ? 'Əvvəl məktəb seçin' : 'Hamısı'"
+        [multiple]="true"
+        [searchable]="true"
+        [(ngModel)]="selectedTeacherIds"
+        [options]="teacherOptions"
+        [disabled]="selectedSchoolIds.length === 0"
+        (ngModelChange)="onTeacherChange($event)">
+      </app-select>
+    </app-filter-panel>
   }
 
   <!-- Cell templates for columns that render a badge instead of plain text -->

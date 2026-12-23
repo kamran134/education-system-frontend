@@ -11,54 +11,47 @@
   >
   <!-- Filters Section -->
   <div slot="filters">
-    <!-- Simple filter for districts and schools -->
-    <div class="bg-white rounded-lg border border-gray-200 p-4">
-      <div class="flex items-center space-x-2 mb-4">
-        <h3 class="text-sm font-medium text-gray-900">Filtrlər</h3>
-        @if (districts.length === 0) {
-          <span class="text-xs text-gray-500">(Təhsil sektorları yüklənir...)</span>
-        }
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <!-- District Filter -->
-        <div>
-          <app-select
-            label="Təhsil sektorları"
-            [multiple]="true"
-            [(ngModel)]="selectedDistrictIds"
-            [options]="districtOptions"
-            [disabled]="districts.length === 0"
-            (ngModelChange)="onDistrictChange($event)">
-          </app-select>
-        </div>
-
-        <!-- School Filter -->
-        <div>
-          <app-select
-            label="Məktəblər"
-            [multiple]="true"
-            [(ngModel)]="selectedSchoolIds"
-            [options]="schoolOptions"
-            [disabled]="schools.length === 0"
-            (ngModelChange)="onSchoolChange($event)">
-          </app-select>
-        </div>
-
-        <!-- Visibility Filter (только для admin-подобных ролей — проверить, кто ошибочно скрыт) -->
-        @if (canFilterByVisibility) {
-          <div>
-            <app-select
-              label="Görünürlük"
-              placeholder="Hamısı"
-              [(ngModel)]="selectedVisibility"
-              [options]="visibilityOptions"
-              (ngModelChange)="onVisibilityChange($event)">
-            </app-select>
-          </div>
-        }
-      </div>
-    </div>
+    <app-filter-panel
+      searchPlaceholder="Kod və ya ad, soyad üzrə axtarış"
+      [search]="searchString"
+      [activeCount]="activeFilterCount"
+      [hasFilters]="showScopeFilters || canFilterByVisibility"
+      (searchChange)="onSearchChange($event)"
+      (cleared)="clearFilters()"
+      >
+      @if (showScopeFilters) {
+        <app-select
+          label="Təhsil sektorları"
+          placeholder="Hamısı"
+          [multiple]="true"
+          [searchable]="true"
+          [(ngModel)]="selectedDistrictIds"
+          [options]="districtOptions"
+          [disabled]="districts.length === 0"
+          (ngModelChange)="onDistrictChange($event)">
+        </app-select>
+        <app-select
+          label="Məktəblər"
+          [placeholder]="(schools.length === 0) ? 'Əvvəl təhsil sektoru seçin' : 'Hamısı'"
+          [multiple]="true"
+          [searchable]="true"
+          [(ngModel)]="selectedSchoolIds"
+          [options]="schoolOptions"
+          [disabled]="schools.length === 0"
+          (ngModelChange)="onSchoolChange($event)">
+        </app-select>
+      }
+      <!-- Admin-like roles only: find the teachers hidden by mistake -->
+      @if (canFilterByVisibility) {
+        <app-select
+          label="Görünürlük"
+          placeholder="Hamısı"
+          [(ngModel)]="selectedVisibility"
+          [options]="visibilityOptions"
+          (ngModelChange)="onVisibilityChange($event)">
+        </app-select>
+      }
+    </app-filter-panel>
   </div>
 
   <!-- Table Section -->

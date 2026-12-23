@@ -24,11 +24,6 @@ export function gradeLabel(grade: number): string {
     return `${gradeOrdinal(grade)} sinif`;
 }
 
-/** «3-cü sinif nəticələri» — заголовок над блоком результатов класса. */
-export function gradeResultsTitle(grade: number): string {
-    return `${gradeOrdinal(grade)} sinif nəticələri`;
-}
-
 /** «5, 6-cı siniflər» — суффикс по ПОСЛЕДНЕМУ числу списка, как и читается вслух. */
 export function gradesLabel(grades: number[]): string {
     if (grades.length === 0) return '';

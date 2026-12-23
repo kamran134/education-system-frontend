@@ -8,8 +8,8 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import * as XLSX from 'xlsx';
 import { ExcelService } from '../../../../core/services/excel.service';
-import { getCurrentAcademicYear } from '../../../../core/utils/academic-year.util';
-import { gradeLabel, gradeResultsTitle } from '../../../../core/utils/grade-label.util';
+import { academicYearLabel, getCurrentAcademicYear } from '../../../../core/utils/academic-year.util';
+import { gradeLabel } from '../../../../core/utils/grade-label.util';
 import { levelBadgeClass } from '../../../../core/utils/level-badge.util';
 import { formatScorePercentOrTotal } from '../../../../core/utils/score-percent.util';
 import { SelectComponent } from '../../../../shared/components/ui/form-controls/select/select.component';
@@ -18,6 +18,7 @@ import { ResponseHandlerUtil } from '../../../../core/utils/response-handler.uti
 import { LucideAngularModule, ArrowLeft, Download, Loader, Edit2, User, Trash2, ChevronDown, ChevronUp } from 'lucide-angular';
 import { ButtonComponent } from '../../../../shared/components/ui/button/button.component';
 import { Dialog } from '@angular/cdk/dialog';
+import { ResultSectionComponent } from '../result-section/result-section.component';
 import { ResultEditingDialogComponent } from '../result-editing/result-editing-dialog.component';
 import { ExamResult } from '../../../../core/models/examResult.model';
 import { ImageCropModalComponent } from '../../../../shared/components/modals/image-crop-modal/image-crop-modal.component';
@@ -49,6 +50,7 @@ import { ProfileChangeBannerComponent } from '../../../../shared/components/prof
         InputComponent,
         ImageCropModalComponent,
         SelectComponent,
+        ResultSectionComponent,
         ProfileChangeBannerComponent
     ],
     templateUrl: './student-details.component.html',
@@ -133,14 +135,25 @@ export class StudentDetailsComponent implements OnInit {
     }
 
     /**
-     * Заголовок над блоком текущего года — «3-cü sinif nəticələri», по той же просьбе заказчика
-     * («hər başlıq ilə ayrılmalıdır»). null, если в текущем году результаты сразу нескольких
-     * классов: такие ученики в базе есть (см. миграцию 009_student_year_scores_single_grade),
-     * и общий заголовок для них был бы враньём — лучше без заголовка.
+     * «3-cü sinif · 2026/2027 tədris ili» in the heading of the current-year block. The grade is
+     * left out when this year's results belong to several grades: such students exist (migration
+     * 009_student_year_scores_single_grade) and one grade in the heading would be wrong for them.
      */
-    get currentResultsTitle(): string | null {
+    get currentResultsSubtitle(): string {
         const grades = new Set(this.currentResults.map(r => r.grade).filter((g): g is number => g != null));
-        return grades.size === 1 ? gradeResultsTitle([...grades][0]) : null;
+        const year = `${academicYearLabel(this.currentAcademicYear)} tədris ili`;
+        return grades.size === 1 ? `${gradeLabel([...grades][0])} · ${year}` : year;
+    }
+
+    /** Heading of a results block: the exam type's name (one block holds many exams of a type). */
+    examNameOf(results: ExamResult[]): string {
+        return results.find(r => r.examTypeName)?.examTypeName || 'İmtahan';
+    }
+
+    /** The exam's own name for a table row; old exams are named by their date, which is shown anyway. */
+    examTitle(result: ExamResult): string {
+        const name = result.exam?.name?.trim() ?? '';
+        return /^\d{2}\.\d{2}\.\d{4}$/.test(name) ? '' : name;
     }
 
     /**
@@ -168,7 +181,7 @@ export class StudentDetailsComponent implements OnInit {
 
     /**
      * Раскрытые результаты, разбитые по классам, с заголовком над каждым блоком
-     * («2-ci sinif nəticələri») — заказчик, 02.09.2026: сейчас всё идёт одним списком по датам,
+     * («2-ci sinif») — заказчик, 02.09.2026: сейчас всё идёт одним списком по датам,
      * и где кончается один класс и начинается другой, не видно.
      *
      * Порядок классов — как в списке раскрытия (по убыванию), внутри класса порядок результатов
@@ -183,7 +196,7 @@ export class StudentDetailsComponent implements OnInit {
         }
         return [...byGrade.keys()]
             .sort((a, b) => b - a)
-            .map(grade => ({ grade, title: gradeResultsTitle(grade), results: byGrade.get(grade)! }));
+            .map(grade => ({ grade, title: gradeLabel(grade), results: byGrade.get(grade)! }));
     }
 
     /** Строки раскрытых классов (кроме текущего года — он и так показан выше). */

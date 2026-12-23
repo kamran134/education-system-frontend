@@ -3,7 +3,6 @@ import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { LucideAngularModule, Plus, RefreshCw, ArrowLeft } from 'lucide-angular';
 import { ButtonComponent } from '../button/button.component';
-import { CardComponent } from '../card/card.component';
 
 export interface ActionButton {
   label: string;
@@ -22,7 +21,7 @@ export interface BackButton {
 
 @Component({
     selector: 'app-list-layout',
-    imports: [CommonModule, RouterModule, LucideAngularModule, ButtonComponent, CardComponent],
+    imports: [CommonModule, RouterModule, LucideAngularModule, ButtonComponent],
     templateUrl: './list-layout.component.html',
     styleUrls: ['./list-layout.component.scss'],
     changeDetection: ChangeDetectionStrategy.OnPush

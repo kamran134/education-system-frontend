@@ -2,14 +2,14 @@ import { Component, DestroyRef, OnInit, TemplateRef, ViewChild, inject } from '@
 import { formatDate } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subject, debounceTime } from 'rxjs';
+import { Subscription } from 'rxjs';
 import { LucideAngularModule, ArchiveRestore, RefreshCw } from 'lucide-angular';
 import { DeletionsService } from '../../services/deletions.service';
 import { DeletionCounts, DeletionEntityType, DeletionItem } from '../../../../core/models/deletion.model';
 import { ButtonComponent } from '../../../../shared/components/ui/button/button.component';
 import { DataTableComponent, PaginationEvent, TableAction, TableColumn } from '../../../../shared/components/ui/data-table/data-table.component';
 import { SelectComponent, SelectOption } from '../../../../shared/components/ui/form-controls/select/select.component';
-import { InputComponent } from '../../../../shared/components/ui/form-controls/input/input.component';
+import { FilterPanelComponent } from '../../../../shared/components/ui/filter-panel/filter-panel.component';
 import { ConfirmDialogService } from '../../../../shared/components/ui/confirm-dialog/confirm-dialog.service';
 import { ToastService } from '../../../../shared/components/ui/toast/toast.service';
 
@@ -34,7 +34,7 @@ function groupThousands(n: number): string {
  */
 @Component({
     selector: 'app-deleted-items',
-    imports: [FormsModule, LucideAngularModule, ButtonComponent, DataTableComponent, SelectComponent, InputComponent],
+    imports: [FormsModule, LucideAngularModule, ButtonComponent, DataTableComponent, SelectComponent, FilterPanelComponent],
     templateUrl: './deleted-items.component.html',
 })
 export class DeletedItemsComponent implements OnInit {
@@ -74,7 +74,7 @@ export class DeletedItemsComponent implements OnInit {
         { key: 'restore', label: 'Bərpa et', icon: ArchiveRestore, variant: 'primary' },
     ];
 
-    private search$ = new Subject<void>();
+    private loadSubscription?: Subscription;
 
     ngOnInit(): void {
         this.columns = [
@@ -87,20 +87,14 @@ export class DeletedItemsComponent implements OnInit {
         ];
 
         this.load();
-
-        this.search$
-            .pipe(debounceTime(400), takeUntilDestroyed(this.destroyRef))
-            .subscribe(() => {
-                this.pageIndex = 0;
-                this.load();
-            });
     }
 
     load(): void {
         this.loading = true;
-        this.deletionsService.getDeletions({
+        this.loadSubscription?.unsubscribe(); // a slower earlier search must not overwrite this one
+        this.loadSubscription = this.deletionsService.getDeletions({
             type: this.selectedType ?? undefined,
-            search: this.search.trim() || undefined,
+            search: this.search || undefined,
             page: this.pageIndex + 1,
             size: this.pageSize,
         })
@@ -128,8 +122,14 @@ export class DeletedItemsComponent implements OnInit {
         this.load();
     }
 
-    onSearchChange(): void {
-        this.search$.next();
+    onSearchChange(search: string): void {
+        this.search = search;
+        this.onTypeChange();
+    }
+
+    clearFilters(): void {
+        this.selectedType = null;
+        this.onSearchChange('');
     }
 
     onPageChange(event: PaginationEvent): void {

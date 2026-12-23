@@ -1,174 +1,158 @@
-<div class="bg-white rounded-lg border border-gray-200 p-6 mb-6">
-  <!-- Filter Header -->
-  <div class="flex items-center justify-between mb-4">
-    <h3 class="text-lg font-semibold text-gray-900 flex items-center">
-      <lucide-icon [img]="Filter" class="w-5 h-5 mr-2 text-gray-500"></lucide-icon>
-      Filtrlər
-    </h3>
-    <button
-      type="button"
-      (click)="toggleFilters()"
-      class="flex items-center space-x-1 text-sm text-gray-600 hover:text-gray-900 focus:outline-none">
-      <span>{{ filtersExpanded ? 'Gizlət' : 'Göstər' }}</span>
-      <lucide-icon [img]="filtersExpanded ? ChevronUp : ChevronDown" class="h-4 w-4"></lucide-icon>
-    </button>
-  </div>
+<app-filter-panel
+  class="block mb-6"
+  [searchPlaceholder]="searchPlaceholder"
+  [search]="searchString"
+  [activeCount]="activeFilterCount"
+  (searchChange)="searchStringChanged.emit($event)"
+  (cleared)="cleared.emit()"
+  >
+    <!-- Exam Type Filter (/type-ratings only, IMTAHAN_NOVLERI_TASK.md §6) -->
+    @if (examTypes.length > 0) {
+      <div>
+        <app-select
+          label="İmtahan növü"
+          [formControl]="examTypeControl"
+          [options]="examTypeOptions">
+        </app-select>
+      </div>
+    }
 
-  <!-- Filters Grid -->
-  <div [class]="filtersExpanded ? 'block' : 'hidden'">
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-      <!-- Exam Type Filter (/type-ratings only, IMTAHAN_NOVLERI_TASK.md §6) -->
-      @if (examTypes.length > 0) {
-        <div>
-          <app-select
-            label="İmtahan növü"
-            [formControl]="examTypeControl"
-            [options]="examTypeOptions">
-          </app-select>
-        </div>
-      }
+    <!-- Month Filter -->
+    @if (['developingStudents', 'studentsOfMonth', 'studentsOfMonthByRepublic'].includes(selectedTab)) {
+      <div>
+        <app-select
+          label="Ay"
+          [formControl]="monthControl"
+          [options]="monthOptions">
+        </app-select>
+      </div>
+    }
 
-      <!-- Month Filter -->
-      @if (['developingStudents', 'studentsOfMonth', 'studentsOfMonthByRepublic'].includes(selectedTab)) {
-        <div>
-          <app-select
-            label="Ay seçin"
-            [formControl]="monthControl"
-            [options]="monthOptions">
-          </app-select>
-        </div>
-      }
+    <!-- Year Filter (monthly tabs) -->
+    @if (['developingStudents', 'studentsOfMonth', 'studentsOfMonthByRepublic'].includes(selectedTab)) {
+      <div>
+        <app-select
+          label="İl"
+          [formControl]="yearControl"
+          [options]="yearOptions">
+        </app-select>
+        <!-- Ay + təqvim ili seçilir, ona görə seçilmiş ayın hansı tədris ilinə düşdüyünü
+             burada yazırıq: sentyabr-dekabr bir tədris ilinə, yanvar-iyun növbətisinə aiddir. -->
+        @if (selectedMonthAcademicYearLabel) {
+          <p class="mt-1 text-xs text-gray-500">{{ selectedMonthAcademicYearLabel }}</p>
+        }
+      </div>
+    }
 
-      <!-- Year Filter (monthly tabs) -->
-      @if (['developingStudents', 'studentsOfMonth', 'studentsOfMonthByRepublic'].includes(selectedTab)) {
-        <div>
-          <app-select
-            label="İl seçin"
-            [formControl]="yearControl"
-            [options]="yearOptions">
-          </app-select>
-          <!-- Ay + təqvim ili seçilir, ona görə seçilmiş ayın hansı tədris ilinə düşdüyünü
-               burada yazırıq: sentyabr-dekabr bir tədris ilinə, yanvar-iyun növbətisinə aiddir. -->
-          @if (selectedMonthAcademicYearLabel) {
-            <p class="mt-1 text-xs text-gray-500">{{ selectedMonthAcademicYearLabel }}</p>
-          }
-        </div>
-      }
+    <!-- Academic Year Filter (İlin... tabs) -->
+    @if (['allStudents', 'allTeachers', 'allSchools', 'allDistricts', 'allRegions'].includes(selectedTab)) {
+      <div>
+        <app-select
+          label="Tədris ili"
+          [formControl]="academicYearControl"
+          [options]="academicYearOptions">
+        </app-select>
+      </div>
+    }
 
-      <!-- Academic Year Filter (İlin... tabs) -->
-      @if (['allStudents', 'allTeachers', 'allSchools', 'allDistricts', 'allRegions'].includes(selectedTab)) {
-        <div>
-          <app-select
-            label="Tədris ili"
-            [formControl]="academicYearControl"
-            [options]="academicYearOptions">
-          </app-select>
-        </div>
-      }
+    <!-- Month Filter (İlin... tabs) — п.10 ТЗ 04.09.2026: найти, кто набрал больше всего
+         баллов за конкретный месяц. Отдельного календарного года нет — он вычисляется
+         из этого месяца и выбранного «Tədris ili» выше. -->
+    @if (['allStudents', 'allTeachers', 'allSchools', 'allDistricts', 'allRegions'].includes(selectedTab)) {
+      <div>
+        <app-select
+          label="Ay"
+          [formControl]="yearlyMonthControl"
+          [options]="yearlyMonthOptions">
+        </app-select>
+      </div>
+    }
 
-      <!-- Month Filter (İlin... tabs) — п.10 ТЗ 04.09.2026: найти, кто набрал больше всего
-           баллов за конкретный месяц. Отдельного календарного года нет — он вычисляется
-           из этого месяца и выбранного «Tədris ili» выше. -->
-      @if (['allStudents', 'allTeachers', 'allSchools', 'allDistricts', 'allRegions'].includes(selectedTab)) {
-        <div>
-          <app-select
-            label="Ay"
-            [formControl]="yearlyMonthControl"
-            [options]="yearlyMonthOptions">
-          </app-select>
-        </div>
-      }
+    <!-- Regions Filter -->
+    @if (selectedTab !== 'allRegions' && !hideRegionFilter) {
+      <div>
+        <app-select
+          label="Regional Təhsil İdarələri"
+          placeholder="Hamısı"
+          [multiple]="true"
+          [searchable]="true"
+          [(ngModel)]="selectedRegionIds"
+          [options]="regionOptions"
+          (ngModelChange)="onRegionSelectChanged($event)">
+        </app-select>
+      </div>
+    }
 
-      <!-- Regions Filter -->
-      @if (selectedTab !== 'allRegions' && !hideRegionFilter) {
-        <div>
-          <app-select
-            label="Regional Təhsil İdarələri"
-            [multiple]="true"
-            [(ngModel)]="selectedRegionIds"
-            [options]="regionOptions"
-            (ngModelChange)="onRegionSelectChanged($event)">
-          </app-select>
-        </div>
-      }
+    <!-- Districts Filter -->
+    @if (selectedTab !== 'allDistricts' && !hideDistrictFilter) {
+      <div>
+        <app-select
+          label="Təhsil sektorları"
+          placeholder="Hamısı"
+          [multiple]="true"
+          [searchable]="true"
+          [(ngModel)]="selectedDistrictIds"
+          [options]="districtOptions"
+          (ngModelChange)="onDistrictSelectChanged($event)">
+        </app-select>
+      </div>
+    }
 
-      <!-- Districts Filter -->
-      @if (selectedTab !== 'allDistricts' && !hideDistrictFilter) {
-        <div>
-          <app-select
-            label="Təhsil sektorları"
-            [multiple]="true"
-            [(ngModel)]="selectedDistrictIds"
-            [options]="districtOptions"
-            (ngModelChange)="onDistrictSelectChanged($event)">
-          </app-select>
-        </div>
-      }
+    <!-- Schools Filter -->
+    @if (['developingStudents', 'studentsOfMonth', 'studentsOfMonthByRepublic', 'allStudents', 'allTeachers'].includes(selectedTab) && !hideSchoolFilter) {
+      <div>
+        <app-select
+          label="Məktəblər"
+          placeholder="Hamısı"
+          [multiple]="true"
+          [searchable]="true"
+          [(ngModel)]="selectedSchoolIds"
+          [options]="schoolOptions"
+          (ngModelChange)="onSchoolSelectChanged($event)">
+        </app-select>
+      </div>
+    }
 
-      <!-- Schools Filter -->
-      @if (['developingStudents', 'studentsOfMonth', 'studentsOfMonthByRepublic', 'allStudents', 'allTeachers'].includes(selectedTab) && !hideSchoolFilter) {
-        <div>
-          <app-select
-            label="Məktəblər"
-            [multiple]="true"
-            [(ngModel)]="selectedSchoolIds"
-            [options]="schoolOptions"
-            (ngModelChange)="onSchoolSelectChanged($event)">
-          </app-select>
-        </div>
-      }
+    <!-- Teachers Filter -->
+    @if (['developingStudents', 'studentsOfMonth', 'studentsOfMonthByRepublic', 'allStudents'].includes(selectedTab) && !hideTeacherFilter) {
+      <div>
+        <app-select
+          label="Layihə müəllimləri"
+          placeholder="Hamısı"
+          [multiple]="true"
+          [searchable]="true"
+          [(ngModel)]="selectedTeacherIds"
+          [options]="teacherOptions"
+          (ngModelChange)="onTeacherSelectChanged($event)">
+        </app-select>
+      </div>
+    }
 
-      <!-- Teachers Filter -->
-      @if (['developingStudents', 'studentsOfMonth', 'studentsOfMonthByRepublic', 'allStudents'].includes(selectedTab) && !hideTeacherFilter) {
-        <div>
-          <app-select
-            label="Layihə müəllimləri"
-            [multiple]="true"
-            [(ngModel)]="selectedTeacherIds"
-            [options]="teacherOptions"
-            (ngModelChange)="onTeacherSelectChanged($event)">
-          </app-select>
-        </div>
-      }
+    <!-- Grades Filter -->
+    @if (['developingStudents', 'studentsOfMonth', 'studentsOfMonthByRepublic', 'allStudents'].includes(selectedTab) && !hideGradeFilter) {
+      <div>
+        <app-select
+          label="Siniflər"
+          placeholder="Hamısı"
+          [multiple]="true"
+          [(ngModel)]="selectedGrades"
+          [options]="gradeOptionsForSelect"
+          (ngModelChange)="onGradeSelectChanged($event)">
+        </app-select>
+      </div>
+    }
 
-      <!-- Grades Filter -->
-      @if (['developingStudents', 'studentsOfMonth', 'studentsOfMonthByRepublic', 'allStudents'].includes(selectedTab) && !hideGradeFilter) {
-        <div>
-          <app-select
-            label="Siniflər"
-            [multiple]="true"
-            [(ngModel)]="selectedGrades"
-            [options]="gradeOptionsForSelect"
-            (ngModelChange)="onGradeSelectChanged($event)">
-          </app-select>
-        </div>
-      }
-
-      <!-- Levels Filter -->
-      @if (['developingStudents', 'studentsOfMonth', 'studentsOfMonthByRepublic'].includes(selectedTab) && !hideLevelFilter) {
-        <div>
-          <app-select
-            label="Pillə"
-            [multiple]="true"
-            [(ngModel)]="selectedLevels"
-            [options]="levelOptions"
-            (ngModelChange)="onLevelSelectChanged($event)">
-          </app-select>
-        </div>
-      }
-
-      <!-- Search Filter -->
-      @if (!hideSearchFilter) {
-        <div>
-          <app-input
-            label="Kod üzrə axtarış"
-            placeholder="Kod daxil edin..."
-            [leftIcon]="Search"
-            [(ngModel)]="searchString"
-            (ngModelChange)="onSearchChange()">
-          </app-input>
-        </div>
-      }
-    </div>
-  </div>
-</div>
+    <!-- Levels Filter -->
+    @if (['developingStudents', 'studentsOfMonth', 'studentsOfMonthByRepublic'].includes(selectedTab) && !hideLevelFilter) {
+      <div>
+        <app-select
+          label="Pillə"
+          placeholder="Hamısı"
+          [multiple]="true"
+          [(ngModel)]="selectedLevels"
+          [options]="levelOptions"
+          (ngModelChange)="onLevelSelectChanged($event)">
+        </app-select>
+      </div>
+    }
+</app-filter-panel>
