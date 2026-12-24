@@ -156,13 +156,13 @@ export class StudentDetailsComponent implements OnInit {
         return results.find(r => r.examTypeName)?.examTypeName || 'İmtahan';
     }
 
-    /** «48 (50)» — correct answers over all subjects out of the exam's questions. The latter comes from
-     *  the result itself: results before 2026/2027 have no question count per subject (null or 0). */
+    /** Correct answers over all subjects. The template adds the exam's question count from the result
+     *  itself: results before 2026/2027 have no question count per subject (null or 0). */
     disciplineTotal(result: ExamResult): string {
         const disciplines = result.disciplines ?? [];
         if (disciplines.length === 0) return '';
         const score = disciplines.reduce((sum, d) => sum + Number(d.score ?? 0), 0);
-        return result.maxQuestions ? `${score} (${result.maxQuestions})` : String(score);
+        return String(score);
     }
 
     /**
@@ -408,25 +408,43 @@ export class StudentDetailsComponent implements OnInit {
         this.router.navigate([backUrl], { queryParams: this.filterParams });
     }
 
-    /** Основная кнопка — только текущий учебный год (П.10a). */
-    exportToExcel() {
-        this.downloadStudentDetails(this.currentResults, `${this.student?.code}`);
+    /** Blocks of other exam types that are on the screen: none while the section is collapsed. */
+    private get visibleOtherGroups(): { results: ExamResult[] }[] {
+        return this.showOtherResults ? this.otherResultGroups : [];
     }
 
-    /** Вторая кнопка (рядом с фильтром классов) — ровно то, что сейчас видно на странице:
-     *  текущий год + раскрытые классы (П.10c). Имя файла отличается, чтобы не перетирать первый. */
-    exportVisibleToExcel() {
-        this.downloadStudentDetails(this.visibleResults, `${this.student?.code}-secilmish-sinifler`);
+    get hasResultsToExport(): boolean {
+        return this.visibleResults.length > 0 || this.visibleOtherGroups.length > 0;
     }
 
-    private downloadStudentDetails(results: ExamResult[], fileBaseName: string): void {
+    /**
+     * The only export button: exactly what is on the screen (customer, 24.12.2026). The current year
+     * plus the expanded grades go on the first sheet, then one sheet per other exam type if that
+     * section is open. Separate sheets because the subjects differ by type, and in a shared table a
+     * subject the exam does not have would show up as 0.
+     */
+    exportToExcel(): void {
+        if (!this.hasResultsToExport) return;
         const workbook = XLSX.utils.book_new();
+        if (this.visibleResults.length > 0) {
+            this.appendResultsSheet(workbook, this.examNameOf(this.visibleResults), this.visibleResults);
+        }
+        const byType = new Map<number, ExamResult[]>();
+        for (const { results } of this.visibleOtherGroups) {
+            const typeId = results[0].examTypeId!;
+            byType.set(typeId, [...(byType.get(typeId) ?? []), ...results]);
+        }
+        for (const results of byType.values()) {
+            this.appendResultsSheet(workbook, this.examNameOf(results), results);
+        }
+        XLSX.writeFile(workbook, `${this.student?.code}.xlsx`);
+    }
+
+    private appendResultsSheet(workbook: XLSX.WorkBook, name: string, results: ExamResult[]): void {
         const sheet = XLSX.utils.json_to_sheet(this.excelService.formatStudentDetailsData(this.student!, results));
-        // OOXML запрещает : \ / ? * [ ] в имени листа и ограничивает его 31 символом —
-        // без этого длинная фамилия+имя валит book_append_sheet исключением (26.08.2026, п.5).
-        const sheetName = `${this.student?.fullname}`.replace(/[:\\/?*[\]]/g, '-').slice(0, 31);
-        XLSX.utils.book_append_sheet(workbook, sheet, sheetName);
-        XLSX.writeFile(workbook, `${fileBaseName}.xlsx`);
+        // OOXML forbids : \ / ? * [ ] in a sheet name and limits it to 31 characters; otherwise
+        // book_append_sheet throws. The last argument numbers a repeated name; 28 leaves room for it.
+        XLSX.utils.book_append_sheet(workbook, sheet, name.replace(/[:\\/?*[\]]/g, '-').slice(0, 28), true);
     }
 
     /**

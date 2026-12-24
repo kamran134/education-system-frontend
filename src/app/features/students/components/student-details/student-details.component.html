@@ -146,6 +146,7 @@
             <h2 class="text-lg font-semibold text-gray-900">İmtahan nəticələri</h2>
             <app-button
               variant="primary"
+              [disabled]="!hasResultsToExport"
               (clicked)="exportToExcel()">
               <div class="flex items-center space-x-2">
                 <lucide-icon [img]="Download" class="w-4 h-4"></lucide-icon>
@@ -213,7 +214,7 @@
                             </div>
                           }
                           @if (disciplineTotal(result); as total) {
-                            <div class="pt-1 border-t border-gray-200 font-semibold">CƏMİ: {{ total }}</div>
+                            <div class="pt-1 border-t border-gray-200 font-semibold">CƏMİ: {{ total }}@if (result.maxQuestions) {<span class="text-xs font-normal text-gray-500"> ({{ result.maxQuestions }})</span>}</div>
                           }
                         </div>
                       </td>
@@ -257,23 +258,13 @@
           <!-- Əvvəlki siniflərin nəticələri — фильтр по классам вместо старого тоггла (П.10b) -->
           @if (previousGradeOptions.length > 0) {
             <div class="mt-6">
-              <div class="flex items-end gap-3 flex-wrap">
-                <div class="w-72">
-                  <app-select
-                    label="Əvvəlki siniflərin nəticələrinin göstər"
-                    [multiple]="true"
-                    [(ngModel)]="selectedPreviousGrades"
-                    [options]="previousGradeSelectOptions">
-                  </app-select>
-                </div>
-                @if (selectedPreviousGrades.length > 0) {
-                  <app-button variant="outline" (clicked)="exportVisibleToExcel()">
-                    <div class="flex items-center space-x-2">
-                      <lucide-icon [img]="Download" class="w-4 h-4"></lucide-icon>
-                      <span>Seçilmiş sinifləri eksport et</span>
-                    </div>
-                  </app-button>
-                }
+              <div class="w-72">
+                <app-select
+                  label="Əvvəlki siniflərin nəticələrinin göstər"
+                  [multiple]="true"
+                  [(ngModel)]="selectedPreviousGrades"
+                  [options]="previousGradeSelectOptions">
+                </app-select>
               </div>
               @for (group of expandedResultGroups; track group.key) {
                 <app-result-section class="mt-5" tone="previous" [examName]="examNameOf(group.results)" [subtitle]="group.subtitle">
@@ -319,7 +310,7 @@
                                 </div>
                               }
                               @if (disciplineTotal(result); as total) {
-                                <div class="pt-1 border-t border-gray-200 font-semibold">CƏMİ: {{ total }}</div>
+                                <div class="pt-1 border-t border-gray-200 font-semibold">CƏMİ: {{ total }}@if (result.maxQuestions) {<span class="text-xs font-normal text-gray-500"> ({{ result.maxQuestions }})</span>}</div>
                               }
                             </div>
                           </td>
@@ -415,7 +406,7 @@
                                     </div>
                                   }
                                   @if (disciplineTotal(result); as total) {
-                                    <div class="pt-1 border-t border-gray-200 font-semibold">CƏMİ: {{ total }}</div>
+                                    <div class="pt-1 border-t border-gray-200 font-semibold">CƏMİ: {{ total }}@if (result.maxQuestions) {<span class="text-xs font-normal text-gray-500"> ({{ result.maxQuestions }})</span>}</div>
                                   }
                                 </div>
                               </td>
