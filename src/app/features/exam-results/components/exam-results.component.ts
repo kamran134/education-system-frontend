@@ -128,7 +128,7 @@ export class ExamResultsComponent implements OnInit {
             'grade': { key: 'grade', label: 'Sinif', sortable: true },
             'level': { key: 'level', label: 'Pillə', sortable: true, cellTemplate: this.levelCellTemplate },
             // Не сортируется — сортировка идёт на бэкенде по колонкам БД, а этой колонки в БД нет.
-            'scorePercent': { key: 'scorePercent', label: 'Bal faizi', sortable: false, formatter: (_v, row) => this.formatScorePercent(row) },
+            'scorePercent': { key: 'scorePercent', label: 'Düzgün cavab faizi', sortable: false, formatter: (_v, row) => this.formatScorePercent(row) },
             'totalScore': { key: 'totalScore', label: 'Ümumi bal', sortable: true, cellTemplate: this.totalScoreCellTemplate },
             'exam.date': { key: 'exam.date', label: 'Tarix', sortable: true, formatter: (v) => this.formatDate(v) },
             'studentData.school.name': { key: 'studentData.school.name', label: 'Məktəb', sortable: true },

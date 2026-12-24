@@ -15,7 +15,7 @@ export const EXAM_RESULT_COLUMN_OPTIONS: ColumnOption[] = [
     { key: 'studentData.fullname', label: 'Şagird' },
     { key: 'grade', label: 'Sinif' },
     { key: 'level', label: 'Pillə' },
-    { key: 'scorePercent', label: 'Bal faizi' },
+    { key: 'scorePercent', label: 'Düzgün cavab faizi' },
     { key: 'totalScore', label: 'Ümumi bal' },
     { key: 'exam.date', label: 'Tarix' },
     { key: 'studentData.school.name', label: 'Məktəb' },

@@ -44,8 +44,8 @@ const BASE_COLUMN_OPTIONS: Record<string, Column[]> = {
         { key: 'school', label: 'Məktəbi', selected: false, order: 5 },
         { key: 'district', label: 'Təhsil sektoru', selected: false, order: 6 },
         { key: 'averageScore', label: 'Orta reytinq xalı', selected: false, order: 7 },
-        // YENI_DUZELISLER_2026-09-17 п.5: "İmtahan balı" → "Bal faizi".
-        { key: 'totalScore', label: 'Bal faizi', selected: false, order: 8 },
+        // Customer, 24.12.2026: "Bal faizi" → "Düzgün cavab faizi".
+        { key: 'totalScore', label: 'Düzgün cavab faizi', selected: false, order: 8 },
     ],
     monthStudents: [
         { key: 'code', label: 'İş nömrəsi', selected: false, order: 0 },
@@ -57,8 +57,8 @@ const BASE_COLUMN_OPTIONS: Record<string, Column[]> = {
         { key: 'school', label: 'Məktəbi', selected: false, order: 4 },
         { key: 'district', label: 'Təhsil sektoru', selected: false, order: 5 },
         { key: 'averageScore', label: 'Orta reytinq xalı', selected: false, order: 6 },
-        // YENI_DUZELISLER_2026-09-17 п.5: "İmtahan balı" → "Bal faizi".
-        { key: 'totalScore', label: 'Bal faizi', selected: false, order: 7 },
+        // Customer, 24.12.2026: "Bal faizi" → "Düzgün cavab faizi".
+        { key: 'totalScore', label: 'Düzgün cavab faizi', selected: false, order: 7 },
     ],
     republicMonthStudents: [
         { key: 'code', label: 'İş nömrəsi', selected: false, order: 0 },
@@ -70,8 +70,8 @@ const BASE_COLUMN_OPTIONS: Record<string, Column[]> = {
         { key: 'school', label: 'Məktəbi', selected: false, order: 4 },
         { key: 'district', label: 'Təhsil sektoru', selected: false, order: 5 },
         { key: 'averageScore', label: 'Orta reytinq xalı', selected: false, order: 6 },
-        // YENI_DUZELISLER_2026-09-17 п.5: "İmtahan balı" → "Bal faizi".
-        { key: 'totalScore', label: 'Bal faizi', selected: false, order: 7 },
+        // Customer, 24.12.2026: "Bal faizi" → "Düzgün cavab faizi".
+        { key: 'totalScore', label: 'Düzgün cavab faizi', selected: false, order: 7 },
     ],
     allStudents: [
         { key: 'place', label: 'Respublika üzrə yer (ümumi xal)', selected: false, order: 0 },

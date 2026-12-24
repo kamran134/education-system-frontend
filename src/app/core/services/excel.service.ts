@@ -45,8 +45,8 @@ export class ExcelService {
         ['teacher',           { label: 'Layihə müəllimi',         accessor: (r: any) => r.studentData?.teacher?.fullname || 'Layihə müəllimi tapılmadı' }],
         ['school',            { label: 'Məktəbi',          accessor: (r: any) => r.studentData?.school?.name || 'Məktəb tapılmadı' }],
         ['district',          { label: 'Təhsil sektoru', accessor: (r: any) => r.studentData?.district?.name || 'Təhsil sektoru tapılmadı' }],
-        // YENI_DUZELISLER_2026-09-17 п.5: "İmtahan balı" → "Bal faizi".
-        ['totalScore',        { label: 'Bal faizi',    accessor: (r: any) => formatScorePercentOrTotal(r) }],
+        // Customer, 24.12.2026: "Bal faizi" → "Düzgün cavab faizi".
+        ['totalScore',        { label: 'Düzgün cavab faizi',    accessor: (r: any) => formatScorePercentOrTotal(r) }],
         ['score',             { label: 'Reytinq xalı',             accessor: (r: any) => r.score ?? 0 }],
         ['averageScore',      { label: 'Orta reytinq xalı',        accessor: (r: any) => r.studentData?.averageScore ?? 0 }],
         ['participationCount',{ label: 'İştirak sayı',    accessor: (r: any) => r.participationCount ?? 0 }],
@@ -275,8 +275,8 @@ export class ExcelService {
                 // Раньше обе стояли в конце, за динамическими колонками предметов, и на широком
                 // листе их просто не находили глазами.
                 'Pilləsi': result.level || 'Pillə tapılmadı',
-                // YENI_DUZELISLER_2026-09-17 п.5: "İmtahan balı" → "Bal faizi" (ключ объекта = заголовок листа).
-                'Bal faizi': formatScorePercentOrTotal(result),
+                // Customer, 24.12.2026: "Bal faizi" → "Düzgün cavab faizi" (ключ объекта = заголовок листа).
+                'Düzgün cavab faizi': formatScorePercentOrTotal(result),
             };
             for (const [code, label] of disciplineLabels) {
                 row[label] = result.disciplines?.find(d => d.subjectCode === code)?.score ?? 0;

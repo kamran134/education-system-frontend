@@ -135,14 +135,20 @@ export class StudentDetailsComponent implements OnInit {
     }
 
     /**
-     * «3-cü sinif · 2026/2027 tədris ili» in the heading of the current-year block. The grade is
-     * left out when this year's results belong to several grades: such students exist (migration
+     * «3-cü sinif · 2026/2027 tədris ili» in the heading of a results block. The grade is left out
+     * when the results belong to several grades: such students exist (migration
      * 009_student_year_scores_single_grade) and one grade in the heading would be wrong for them.
      */
+    private sectionSubtitle(results: ExamResult[], academicYear: number | null | undefined): string {
+        const grades = new Set(results.map(r => r.grade).filter((g): g is number => g != null));
+        const parts: string[] = [];
+        if (grades.size === 1) parts.push(gradeLabel([...grades][0]));
+        if (academicYear != null) parts.push(`${academicYearLabel(academicYear)} tədris ili`);
+        return parts.join(' · ');
+    }
+
     get currentResultsSubtitle(): string {
-        const grades = new Set(this.currentResults.map(r => r.grade).filter((g): g is number => g != null));
-        const year = `${academicYearLabel(this.currentAcademicYear)} tədris ili`;
-        return grades.size === 1 ? `${gradeLabel([...grades][0])} · ${year}` : year;
+        return this.sectionSubtitle(this.currentResults, this.currentAcademicYear);
     }
 
     /** Heading of a results block: the exam type's name (one block holds many exams of a type). */
@@ -150,10 +156,13 @@ export class StudentDetailsComponent implements OnInit {
         return results.find(r => r.examTypeName)?.examTypeName || 'İmtahan';
     }
 
-    /** The exam's own name for a table row; old exams are named by their date, which is shown anyway. */
-    examTitle(result: ExamResult): string {
-        const name = result.exam?.name?.trim() ?? '';
-        return /^\d{2}\.\d{2}\.\d{4}$/.test(name) ? '' : name;
+    /** «48 (50)» — correct answers over all subjects out of the exam's questions. The latter comes from
+     *  the result itself: results before 2026/2027 have no question count per subject (null or 0). */
+    disciplineTotal(result: ExamResult): string {
+        const disciplines = result.disciplines ?? [];
+        if (disciplines.length === 0) return '';
+        const score = disciplines.reduce((sum, d) => sum + Number(d.score ?? 0), 0);
+        return result.maxQuestions ? `${score} (${result.maxQuestions})` : String(score);
     }
 
     /**
@@ -180,23 +189,26 @@ export class StudentDetailsComponent implements OnInit {
     }
 
     /**
-     * Раскрытые результаты, разбитые по классам, с заголовком над каждым блоком
-     * («2-ci sinif») — заказчик, 02.09.2026: сейчас всё идёт одним списком по датам,
-     * и где кончается один класс и начинается другой, не видно.
-     *
-     * Порядок классов — как в списке раскрытия (по убыванию), внутри класса порядок результатов
-     * сохраняется тот, что пришёл с бэка: год и месяц по убыванию.
+     * Expanded results, one block per grade and academic year (customer, 02.09.2026 and 24.12.2026):
+     * a student who repeated a grade has two years of it, and each heading names a single year.
+     * Grades and years go in descending order, results keep the backend's order (newest first).
      */
-    get expandedResultGroups(): { grade: number; title: string; results: ExamResult[] }[] {
-        const byGrade = new Map<number, ExamResult[]>();
-        for (const r of this.expandedResults) {
-            if (r.grade == null) continue;
-            if (!byGrade.has(r.grade)) byGrade.set(r.grade, []);
-            byGrade.get(r.grade)!.push(r);
+    get expandedResultGroups(): { key: string; subtitle: string; results: ExamResult[] }[] {
+        return this.groupResults(this.expandedResults, r => `${r.grade}:${r.academicYear}`)
+            .sort((a, b) =>
+                (b.results[0].grade ?? 0) - (a.results[0].grade ?? 0)
+                || (b.results[0].academicYear ?? 0) - (a.results[0].academicYear ?? 0));
+    }
+
+    private groupResults(results: ExamResult[], keyOf: (r: ExamResult) => string): { key: string; subtitle: string; results: ExamResult[] }[] {
+        const byKey = new Map<string, ExamResult[]>();
+        for (const r of results) {
+            const key = keyOf(r);
+            if (!byKey.has(key)) byKey.set(key, []);
+            byKey.get(key)!.push(r);
         }
-        return [...byGrade.keys()]
-            .sort((a, b) => b - a)
-            .map(grade => ({ grade, title: gradeLabel(grade), results: byGrade.get(grade)! }));
+        return [...byKey.entries()]
+            .map(([key, rows]) => ({ key, subtitle: this.sectionSubtitle(rows, rows[0].academicYear), results: rows }));
     }
 
     /** Строки раскрытых классов (кроме текущего года — он и так показан выше). */
@@ -231,21 +243,15 @@ export class StudentDetailsComponent implements OnInit {
             .sort((a, b) => a.label.localeCompare(b.label));
     }
 
-    /** Группы для блока "Digər imtahanlar üzrə nəticələri" — по типу экзамена, с учётом фильтра,
-     *  порядок групп по имени, внутри группы — как пришло с бэка (год/месяц по убыванию). */
-    get otherResultGroups(): { examTypeId: number; title: string; results: ExamResult[] }[] {
-        const filtered = this.selectedOtherTypeIds.length === 0
-            ? this.otherTypeResults
-            : this.otherTypeResults.filter(r => r.examTypeId != null && this.selectedOtherTypeIds.includes(r.examTypeId));
-        const byType = new Map<number, ExamResult[]>();
-        for (const r of filtered) {
-            if (r.examTypeId == null) continue;
-            if (!byType.has(r.examTypeId)) byType.set(r.examTypeId, []);
-            byType.get(r.examTypeId)!.push(r);
-        }
-        return [...byType.entries()]
-            .map(([examTypeId, results]) => ({ examTypeId, title: results[0]?.examTypeName ?? '', results }))
-            .sort((a, b) => a.title.localeCompare(b.title));
+    /** Blocks of «Digər imtahanlar üzrə nəticələr»: one per exam type and academic year, so that the
+     *  heading can name the grade and the year. Types by name, years newest first. */
+    get otherResultGroups(): { key: string; title: string; subtitle: string; results: ExamResult[] }[] {
+        const filtered = this.otherTypeResults.filter(r => r.examTypeId != null
+            && (this.selectedOtherTypeIds.length === 0 || this.selectedOtherTypeIds.includes(r.examTypeId)));
+        return this.groupResults(filtered, r => `${r.examTypeId}:${r.academicYear}`)
+            .map(g => ({ ...g, title: g.results[0].examTypeName ?? '' }))
+            .sort((a, b) => a.title.localeCompare(b.title)
+                || (b.results[0].academicYear ?? 0) - (a.results[0].academicYear ?? 0));
     }
 
     trackByResultId(_: number, result: ExamResult): number { return result.id; }

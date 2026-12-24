@@ -166,16 +166,16 @@
               <table class="w-full border-collapse">
                 <thead>
                   <tr class="bg-gray-50">
-                    <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">İmtahan</th>
+                    <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200 whitespace-nowrap">İmtahan tarixi</th>
                     <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Pillə</th>
-                    <!-- YENI_DUZELISLER_2026-09-17 п.5: "Ümumi bal" → "Bal faizi" — процент, если известно число вопросов. -->
-                    <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Bal faizi</th>
-                    <!-- KICIK_DUZELISLER_2026-09-11 п.1: «Fənlər üzrə ballar» до «Reytinq xalı» — как в Excel-выгрузке -->
+                    <!-- YENI_DUZELISLER_2026-09-17 п.5: "Ümumi bal" → faiz — процент, если известно число вопросов. -->
+                    <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Düzgün cavab faizi</th>
+                    <!-- KICIK_DUZELISLER_2026-09-11 п.1: «Fənlər üzrə düzgün cavab sayı» до «Reytinq xalı» — как в Excel-выгрузке -->
                     <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">
-                      Fənlər üzrə ballar
+                      Fənlər üzrə düzgün cavab sayı
                       <!-- Sual sayı hər predmetin özündə göstərilir (IMTAHAN_NOVLERI_TASK.md §6) —
                            sinifdən deyil, imtahan növünün has_question_counts sazlamasından asılıdır. -->
-                      @if (currentResults.some(r => (r.disciplines ?? []).some(d => d.questionCount != null))) {
+                      @if (currentResults.some(r => (r.disciplines ?? []).some(d => d.questionCount))) {
                         <span class="text-xs text-gray-500">(Sual sayı)</span>
                       }
                     </th>
@@ -188,10 +188,7 @@
                   @for (result of currentResults; track trackByResultId($index, result)) {
                     <tr class="hover:bg-gray-50 transition-colors group">
                       <td class="px-4 py-3 text-sm text-gray-900 border-b border-gray-100">
-                        @if (examTitle(result); as title) {
-                          <div class="font-medium">{{ title }}</div>
-                        }
-                        <div class="text-gray-500">{{ result.exam?.date | date: 'dd.MM.yyyy' }}</div>
+                        {{ result.exam?.date | date: 'dd.MM.yyyy' }}
                       </td>
                       <td class="px-4 py-3 text-sm border-b border-gray-100">
                         <!-- YENI_DUZELISLER_2026-09-17 п.2: цвета пилле как на обложке лендинга/metodika
@@ -204,16 +201,19 @@
                       <td class="px-4 py-3 text-sm font-semibold text-gray-900 border-b border-gray-100" [title]="result.scorePercent == null ? 'Ümumi bal — sual sayı məlum deyil' : null">
                         {{ formatScorePercentOrTotal(result) }}
                       </td>
-                      <!-- KICIK_DUZELISLER_2026-09-11 п.1: «Fənlər üzrə ballar» до «Reytinq xalı» — как в Excel-выгрузке -->
+                      <!-- KICIK_DUZELISLER_2026-09-11 п.1: «Fənlər üzrə düzgün cavab sayı» до «Reytinq xalı» — как в Excel-выгрузке -->
                       <td class="px-4 py-3 text-sm text-gray-900 border-b border-gray-100">
                         <div class="space-y-1">
                           @for (d of result.disciplines; track d.subjectCode) {
                             <div>
                               {{ d.nameAz }}: <span class="font-medium">{{ d.score }}</span>
-                              @if (d.questionCount != null) {
+                              @if (d.questionCount) {
                                 <span class="text-xs text-gray-500"> ({{ d.questionCount }})</span>
                               }
                             </div>
+                          }
+                          @if (disciplineTotal(result); as total) {
+                            <div class="pt-1 border-t border-gray-200 font-semibold">CƏMİ: {{ total }}</div>
                           }
                         </div>
                       </td>
@@ -275,17 +275,17 @@
                   </app-button>
                 }
               </div>
-              @for (group of expandedResultGroups; track group.grade) {
-                <app-result-section class="mt-5" tone="previous" [examName]="examNameOf(group.results)" [subtitle]="group.title">
+              @for (group of expandedResultGroups; track group.key) {
+                <app-result-section class="mt-5" tone="previous" [examName]="examNameOf(group.results)" [subtitle]="group.subtitle">
                   <table class="w-full border-collapse">
                     <thead>
                       <tr class="bg-gray-50">
-                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">İmtahan</th>
+                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200 whitespace-nowrap">İmtahan tarixi</th>
                         <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Pillə</th>
-                        <!-- YENI_DUZELISLER_2026-09-17 п.5: "Ümumi bal" → "Bal faizi". -->
-                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Bal faizi</th>
-                        <!-- KICIK_DUZELISLER_2026-09-11 п.1: «Fənlər üzrə ballar» до «Reytinq xalı» — как в Excel-выгрузке -->
-                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Fənlər üzrə ballar</th>
+                        <!-- YENI_DUZELISLER_2026-09-17 п.5: "Ümumi bal" → faiz. -->
+                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Düzgün cavab faizi</th>
+                        <!-- KICIK_DUZELISLER_2026-09-11 п.1: «Fənlər üzrə düzgün cavab sayı» до «Reytinq xalı» — как в Excel-выгрузке -->
+                        <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Fənlər üzrə düzgün cavab sayı</th>
                         <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Ay üzrə Reytinq xalı</th>
                         <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Ay üzrə uğuru</th>
                       </tr>
@@ -294,10 +294,7 @@
                       @for (result of group.results; track trackByResultId($index, result)) {
                         <tr class="hover:bg-gray-50 transition-colors">
                           <td class="px-4 py-3 text-sm text-gray-900 border-b border-gray-100">
-                            @if (examTitle(result); as title) {
-                              <div class="font-medium">{{ title }}</div>
-                            }
-                            <div class="text-gray-500">{{ result.exam?.date ? (result.exam?.date | date: 'dd.MM.yyyy') : '—' }}</div>
+                            {{ result.exam?.date ? (result.exam?.date | date: 'dd.MM.yyyy') : '—' }}
                           </td>
                           <td class="px-4 py-3 text-sm border-b border-gray-100">
                             <!-- YENI_DUZELISLER_2026-09-17 п.2: цвета пилле как на обложке лендинга/metodika;
@@ -310,11 +307,19 @@
                           <td class="px-4 py-3 text-sm font-semibold text-gray-900 border-b border-gray-100" [title]="result.scorePercent == null ? 'Ümumi bal — sual sayı məlum deyil' : null">
                             {{ formatScorePercentOrTotal(result) }}
                           </td>
-                          <!-- KICIK_DUZELISLER_2026-09-11 п.1: «Fənlər üzrə ballar» до «Reytinq xalı» — как в Excel-выгрузке -->
+                          <!-- KICIK_DUZELISLER_2026-09-11 п.1: «Fənlər üzrə düzgün cavab sayı» до «Reytinq xalı» — как в Excel-выгрузке -->
                           <td class="px-4 py-3 text-sm text-gray-900 border-b border-gray-100">
                             <div class="space-y-1">
                               @for (d of result.disciplines; track d.subjectCode) {
-                                <div>{{ d.nameAz }}: <span class="font-medium">{{ d.score }}</span></div>
+                                <div>
+                                  {{ d.nameAz }}: <span class="font-medium">{{ d.score }}</span>
+                                  @if (d.questionCount) {
+                                    <span class="text-xs text-gray-500"> ({{ d.questionCount }})</span>
+                                  }
+                                </div>
+                              }
+                              @if (disciplineTotal(result); as total) {
+                                <div class="pt-1 border-t border-gray-200 font-semibold">CƏMİ: {{ total }}</div>
                               }
                             </div>
                           </td>
@@ -372,15 +377,15 @@
                       [options]="otherTypeOptions">
                     </app-select>
                   </div>
-                  @for (group of otherResultGroups; track group.examTypeId) {
-                    <app-result-section class="mt-5" tone="other" [examName]="group.title" [subtitle]="group.results.length + ' nəticə'">
+                  @for (group of otherResultGroups; track group.key) {
+                    <app-result-section class="mt-5" tone="other" [examName]="group.title" [subtitle]="group.subtitle">
                       <table class="w-full border-collapse">
                         <thead>
                           <tr class="bg-gray-50">
-                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">İmtahan</th>
+                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200 whitespace-nowrap">İmtahan tarixi</th>
                             <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Pillə</th>
-                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Bal faizi</th>
-                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Fənlər üzrə ballar</th>
+                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Düzgün cavab faizi</th>
+                            <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Fənlər üzrə düzgün cavab sayı</th>
                             <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Ay üzrə Reytinq xalı</th>
                             <th class="px-4 py-3 text-left text-sm font-medium text-gray-700 border-b border-gray-200">Ay üzrə uğuru</th>
                           </tr>
@@ -389,10 +394,7 @@
                           @for (result of group.results; track trackByResultId($index, result)) {
                             <tr class="hover:bg-gray-50 transition-colors">
                               <td class="px-4 py-3 text-sm text-gray-900 border-b border-gray-100">
-                                @if (examTitle(result); as title) {
-                                  <div class="font-medium">{{ title }}</div>
-                                }
-                                <div class="text-gray-500">{{ result.exam?.date ? (result.exam?.date | date: 'dd.MM.yyyy') : '—' }}</div>
+                                {{ result.exam?.date ? (result.exam?.date | date: 'dd.MM.yyyy') : '—' }}
                               </td>
                               <td class="px-4 py-3 text-sm border-b border-gray-100">
                                 <span [class]="'px-2 py-1 text-xs font-medium rounded-full ' + levelBadgeClass(result.level)">
@@ -407,10 +409,13 @@
                                   @for (d of result.disciplines; track d.subjectCode) {
                                     <div>
                                       {{ d.nameAz }}: <span class="font-medium">{{ d.score }}</span>
-                                      @if (d.questionCount != null) {
+                                      @if (d.questionCount) {
                                         <span class="text-xs text-gray-500"> ({{ d.questionCount }})</span>
                                       }
                                     </div>
+                                  }
+                                  @if (disciplineTotal(result); as total) {
+                                    <div class="pt-1 border-t border-gray-200 font-semibold">CƏMİ: {{ total }}</div>
                                   }
                                 </div>
                               </td>
